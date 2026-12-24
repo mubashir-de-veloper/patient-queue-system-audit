@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { once } from "node:events";
-import { io as connect, type Socket } from "socket.io-client";
 import { compareSync } from "bcryptjs";
 import { createLocalApp } from "../app.ts";
 import { one, type UserRow } from "../db/database.ts";
@@ -23,21 +22,8 @@ type Result<T> = {
   cookie: string;
 };
 const password = "PatientPass123!";
-function socketEvent(socket: Socket, event: string): Promise<unknown[]> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off(event, received);
-      reject(new Error(`Socket event timed out: ${event}`));
-    }, 5000);
-    function received(...args: unknown[]) {
-      clearTimeout(timer);
-      resolve(args);
-    }
-    socket.once(event, received);
-  });
-}
 
-test("local authentication, queue lifecycle, privacy, realtime and persistence", async (t) => {
+test("local authentication, queue lifecycle, privacy and persistence", async (t) => {
   mkdirSync("work", { recursive: true });
   const directory = mkdtempSync(path.resolve("work", "backend-test-"));
   const dbPath = path.join(directory, "queuecare.db");
@@ -48,7 +34,6 @@ test("local authentication, queue lifecycle, privacy, realtime and persistence",
     patient = "",
     second = "";
   let user: UserProfile, token: QueueToken, nextToken: QueueToken;
-  const sockets: Socket[] = [];
   async function listen() {
     server.http.listen(0, "127.0.0.1");
     await once(server.http, "listening");
@@ -418,30 +403,19 @@ test("local authentication, queue lifecycle, privacy, realtime and persistence",
           assert.deepEqual(Object.keys(entry).sort(), ["queueOrder", "tokenCode"]);
       },
     );
-    await t.test(
-      "three realtime clients receive invalidation and refetch committed state",
-      async () => {
-        for (let index = 0; index < 3; index++) {
-          const socket = connect(base, { transports: ["websocket"], reconnection: false });
-          sockets.push(socket);
-          await socketEvent(socket, "connect");
-        }
-        const events = sockets.map((socket) => socketEvent(socket, "queue:updated"));
-        const completed = await action("complete");
-        assert.equal(completed.data.status, "completed");
-        const payloads = await Promise.all(events);
-        assert.ok(payloads.every((payload) => payload.length === 0));
-        const [staff, own, pub] = await Promise.all([
-          request<QueueResponse>("/admin/state", admin),
-          request<QueueResponse>("/patient/state", patient),
-          request<PublicQueue>("/public/queue"),
-        ]);
-        assert.equal(staff.data.queue.find((entry) => entry.id === token.id)?.status, "completed");
-        assert.equal(own.data.mine, null);
-        assert.equal(pub.data.currentToken, null);
-        assert.ok(completed.data.completedAt);
-      },
-    );
+    await t.test("committed state is reflected on refetch after completing a token", async () => {
+      const completed = await action("complete");
+      assert.equal(completed.data.status, "completed");
+      const [staff, own, pub] = await Promise.all([
+        request<QueueResponse>("/admin/state", admin),
+        request<QueueResponse>("/patient/state", patient),
+        request<PublicQueue>("/public/queue"),
+      ]);
+      assert.equal(staff.data.queue.find((entry) => entry.id === token.id)?.status, "completed");
+      assert.equal(own.data.mine, null);
+      assert.equal(pub.data.currentToken, null);
+      assert.ok(completed.data.completedAt);
+    });
     await t.test("patient history is private and admin history shows real visits", async () => {
       const own = (
         await request<QueueToken[]>("/patient/history?patientId=" + nextToken.patientId, patient)
@@ -550,7 +524,6 @@ test("local authentication, queue lifecycle, privacy, realtime and persistence",
     await t.test(
       "SQLite survives backend restart with sessions/settings/history and no re-bootstrap",
       async () => {
-        sockets.forEach((socket) => socket.disconnect());
         const initialHash = (await one<UserRow>(
           server.db,
           "SELECT * FROM users WHERE role='admin'",
@@ -571,7 +544,6 @@ test("local authentication, queue lifecycle, privacy, realtime and persistence",
       },
     );
   } finally {
-    sockets.forEach((socket) => socket.disconnect());
     await server.close();
     rmSync(directory, { recursive: true, force: true });
   }

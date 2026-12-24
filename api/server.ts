@@ -14,10 +14,4 @@ const server = createLocalApp({
   additionalOrigins: origins,
   trustProxy: true,
 });
-// Vercel upgrades connect at the exact function URL. Restore the internal Socket.IO path.
-server.http.prependListener("upgrade", (request) => {
-  const query = request.url?.indexOf("?") ?? -1;
-  request.url = "/socket.io/" + (query >= 0 ? request.url!.slice(query) : "");
-});
-await database.subscribe?.(() => server.io.emit("queue:updated"));
 export default server.http;

@@ -16,41 +16,20 @@ import { Route as CompleteProfileRouteImport } from './routes/complete-profile'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PatientRouteImport } from './routes/patient'
-import { Route as PublicDisplayRouteImport } from './routes/public-display'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
-import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
-import { Route as AdminAppointmentsRouteImport } from './routes/admin.appointments'
-import { Route as AdminBillingRouteImport } from './routes/admin.billing'
-import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminClinicsRouteImport } from './routes/admin.clinics'
-import { Route as AdminDataManagementRouteImport } from './routes/admin.data-management'
-import { Route as AdminDoctorScheduleRouteImport } from './routes/admin.doctor-schedule'
-import { Route as AdminDocumentsRouteImport } from './routes/admin.documents'
-import { Route as AdminFollowUpsRouteImport } from './routes/admin.follow-ups'
-import { Route as AdminHistoryRouteImport } from './routes/admin.history'
-import { Route as AdminLiveQueueRouteImport } from './routes/admin.live-queue'
-import { Route as AdminMedicineLibraryRouteImport } from './routes/admin.medicine-library'
 import { Route as AdminPatientsRouteImport } from './routes/admin.patients'
-import { Route as AdminQueueRouteImport } from './routes/admin.queue'
-import { Route as AdminReportsRouteImport } from './routes/admin.reports'
-import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
-import { Route as AdminStaffRouteImport } from './routes/admin.staff'
 import { Route as PatientIndexRouteImport } from './routes/patient.index'
 import { Route as PatientAppointmentsRouteImport } from './routes/patient.appointments'
 import { Route as PatientBillingRouteImport } from './routes/patient.billing'
 import { Route as PatientDashboardRouteImport } from './routes/patient.dashboard'
-import { Route as PatientDocumentsRouteImport } from './routes/patient.documents'
-import { Route as PatientGetTokenRouteImport } from './routes/patient.get-token'
-import { Route as PatientHistoryRouteImport } from './routes/patient.history'
-import { Route as PatientJoinQueueRouteImport } from './routes/patient.join-queue'
+import { Route as PatientPrescriptionsRouteImport } from './routes/patient.prescriptions'
 import { Route as PatientProfileRouteImport } from './routes/patient.profile'
-import { Route as AdminPatientRecordPatientIdRouteImport } from './routes/admin.patient-record.$patientId'
-import { Route as AdminVisitsVisitIdRouteImport } from './routes/admin.visits.$visitId'
 import { Route as PatientAppointmentAppointmentIdRouteImport } from './routes/patient.appointment.$appointmentId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -88,11 +67,6 @@ const PatientRoute = PatientRouteImport.update({
   path: '/patient',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PublicDisplayRoute = PublicDisplayRouteImport.update({
-  id: '/public-display',
-  path: '/public-display',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -118,29 +92,9 @@ const AdminAccountRoute = AdminAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminActivityRoute = AdminActivityRouteImport.update({
-  id: '/activity',
-  path: '/activity',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAppointmentsRoute = AdminAppointmentsRouteImport.update({
-  id: '/appointments',
-  path: '/appointments',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminBillingRoute = AdminBillingRouteImport.update({
-  id: '/billing',
-  path: '/billing',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminBrandingRoute = AdminBrandingRouteImport.update({
-  id: '/branding',
-  path: '/branding',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminClinicsRoute = AdminClinicsRouteImport.update({
@@ -148,64 +102,9 @@ const AdminClinicsRoute = AdminClinicsRouteImport.update({
   path: '/clinics',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminDataManagementRoute = AdminDataManagementRouteImport.update({
-  id: '/data-management',
-  path: '/data-management',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDoctorScheduleRoute = AdminDoctorScheduleRouteImport.update({
-  id: '/doctor-schedule',
-  path: '/doctor-schedule',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDocumentsRoute = AdminDocumentsRouteImport.update({
-  id: '/documents',
-  path: '/documents',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminFollowUpsRoute = AdminFollowUpsRouteImport.update({
-  id: '/follow-ups',
-  path: '/follow-ups',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminHistoryRoute = AdminHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLiveQueueRoute = AdminLiveQueueRouteImport.update({
-  id: '/live-queue',
-  path: '/live-queue',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMedicineLibraryRoute = AdminMedicineLibraryRouteImport.update({
-  id: '/medicine-library',
-  path: '/medicine-library',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminPatientsRoute = AdminPatientsRouteImport.update({
   id: '/patients',
   path: '/patients',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminQueueRoute = AdminQueueRouteImport.update({
-  id: '/queue',
-  path: '/queue',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminReportsRoute = AdminReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminStaffRoute = AdminStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
   getParentRoute: () => AdminRoute,
 } as any)
 const PatientIndexRoute = PatientIndexRouteImport.update({
@@ -228,41 +127,15 @@ const PatientDashboardRoute = PatientDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => PatientRoute,
 } as any)
-const PatientDocumentsRoute = PatientDocumentsRouteImport.update({
-  id: '/documents',
-  path: '/documents',
-  getParentRoute: () => PatientRoute,
-} as any)
-const PatientGetTokenRoute = PatientGetTokenRouteImport.update({
-  id: '/get-token',
-  path: '/get-token',
-  getParentRoute: () => PatientRoute,
-} as any)
-const PatientHistoryRoute = PatientHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
-  getParentRoute: () => PatientRoute,
-} as any)
-const PatientJoinQueueRoute = PatientJoinQueueRouteImport.update({
-  id: '/join-queue',
-  path: '/join-queue',
+const PatientPrescriptionsRoute = PatientPrescriptionsRouteImport.update({
+  id: '/prescriptions',
+  path: '/prescriptions',
   getParentRoute: () => PatientRoute,
 } as any)
 const PatientProfileRoute = PatientProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => PatientRoute,
-} as any)
-const AdminPatientRecordPatientIdRoute =
-  AdminPatientRecordPatientIdRouteImport.update({
-    id: '/patient-record/$patientId',
-    path: '/patient-record/$patientId',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminVisitsVisitIdRoute = AdminVisitsVisitIdRouteImport.update({
-  id: '/visits/$visitId',
-  path: '/visits/$visitId',
-  getParentRoute: () => AdminRoute,
 } as any)
 const PatientAppointmentAppointmentIdRoute =
   PatientAppointmentAppointmentIdRouteImport.update({
@@ -279,41 +152,20 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/patient': typeof PatientRouteWithChildren
-  '/public-display': typeof PublicDisplayRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/admin/account': typeof AdminAccountRoute
-  '/admin/activity': typeof AdminActivityRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/appointments': typeof AdminAppointmentsRoute
-  '/admin/billing': typeof AdminBillingRoute
-  '/admin/branding': typeof AdminBrandingRoute
   '/admin/clinics': typeof AdminClinicsRoute
-  '/admin/data-management': typeof AdminDataManagementRoute
-  '/admin/doctor-schedule': typeof AdminDoctorScheduleRoute
-  '/admin/documents': typeof AdminDocumentsRoute
-  '/admin/follow-ups': typeof AdminFollowUpsRoute
-  '/admin/history': typeof AdminHistoryRoute
-  '/admin/live-queue': typeof AdminLiveQueueRoute
-  '/admin/medicine-library': typeof AdminMedicineLibraryRoute
   '/admin/patients': typeof AdminPatientsRoute
-  '/admin/queue': typeof AdminQueueRoute
-  '/admin/reports': typeof AdminReportsRoute
-  '/admin/settings': typeof AdminSettingsRoute
-  '/admin/staff': typeof AdminStaffRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
   '/patient/billing': typeof PatientBillingRoute
   '/patient/dashboard': typeof PatientDashboardRoute
-  '/patient/documents': typeof PatientDocumentsRoute
-  '/patient/get-token': typeof PatientGetTokenRoute
-  '/patient/history': typeof PatientHistoryRoute
-  '/patient/join-queue': typeof PatientJoinQueueRoute
+  '/patient/prescriptions': typeof PatientPrescriptionsRoute
   '/patient/profile': typeof PatientProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/patient/': typeof PatientIndexRoute
-  '/admin/patient-record/$patientId': typeof AdminPatientRecordPatientIdRoute
-  '/admin/visits/$visitId': typeof AdminVisitsVisitIdRoute
   '/patient/appointment/$appointmentId': typeof PatientAppointmentAppointmentIdRoute
 }
 export interface FileRoutesByTo {
@@ -322,41 +174,20 @@ export interface FileRoutesByTo {
   '/complete-profile': typeof CompleteProfileRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
-  '/public-display': typeof PublicDisplayRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/admin/account': typeof AdminAccountRoute
-  '/admin/activity': typeof AdminActivityRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/appointments': typeof AdminAppointmentsRoute
-  '/admin/billing': typeof AdminBillingRoute
-  '/admin/branding': typeof AdminBrandingRoute
   '/admin/clinics': typeof AdminClinicsRoute
-  '/admin/data-management': typeof AdminDataManagementRoute
-  '/admin/doctor-schedule': typeof AdminDoctorScheduleRoute
-  '/admin/documents': typeof AdminDocumentsRoute
-  '/admin/follow-ups': typeof AdminFollowUpsRoute
-  '/admin/history': typeof AdminHistoryRoute
-  '/admin/live-queue': typeof AdminLiveQueueRoute
-  '/admin/medicine-library': typeof AdminMedicineLibraryRoute
   '/admin/patients': typeof AdminPatientsRoute
-  '/admin/queue': typeof AdminQueueRoute
-  '/admin/reports': typeof AdminReportsRoute
-  '/admin/settings': typeof AdminSettingsRoute
-  '/admin/staff': typeof AdminStaffRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
   '/patient/billing': typeof PatientBillingRoute
   '/patient/dashboard': typeof PatientDashboardRoute
-  '/patient/documents': typeof PatientDocumentsRoute
-  '/patient/get-token': typeof PatientGetTokenRoute
-  '/patient/history': typeof PatientHistoryRoute
-  '/patient/join-queue': typeof PatientJoinQueueRoute
+  '/patient/prescriptions': typeof PatientPrescriptionsRoute
   '/patient/profile': typeof PatientProfileRoute
   '/admin': typeof AdminIndexRoute
   '/patient': typeof PatientIndexRoute
-  '/admin/patient-record/$patientId': typeof AdminPatientRecordPatientIdRoute
-  '/admin/visits/$visitId': typeof AdminVisitsVisitIdRoute
   '/patient/appointment/$appointmentId': typeof PatientAppointmentAppointmentIdRoute
 }
 export interface FileRoutesById {
@@ -368,41 +199,20 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/patient': typeof PatientRouteWithChildren
-  '/public-display': typeof PublicDisplayRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/staff': typeof StaffRoute
   '/admin/account': typeof AdminAccountRoute
-  '/admin/activity': typeof AdminActivityRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
-  '/admin/appointments': typeof AdminAppointmentsRoute
-  '/admin/billing': typeof AdminBillingRoute
-  '/admin/branding': typeof AdminBrandingRoute
   '/admin/clinics': typeof AdminClinicsRoute
-  '/admin/data-management': typeof AdminDataManagementRoute
-  '/admin/doctor-schedule': typeof AdminDoctorScheduleRoute
-  '/admin/documents': typeof AdminDocumentsRoute
-  '/admin/follow-ups': typeof AdminFollowUpsRoute
-  '/admin/history': typeof AdminHistoryRoute
-  '/admin/live-queue': typeof AdminLiveQueueRoute
-  '/admin/medicine-library': typeof AdminMedicineLibraryRoute
   '/admin/patients': typeof AdminPatientsRoute
-  '/admin/queue': typeof AdminQueueRoute
-  '/admin/reports': typeof AdminReportsRoute
-  '/admin/settings': typeof AdminSettingsRoute
-  '/admin/staff': typeof AdminStaffRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
   '/patient/billing': typeof PatientBillingRoute
   '/patient/dashboard': typeof PatientDashboardRoute
-  '/patient/documents': typeof PatientDocumentsRoute
-  '/patient/get-token': typeof PatientGetTokenRoute
-  '/patient/history': typeof PatientHistoryRoute
-  '/patient/join-queue': typeof PatientJoinQueueRoute
+  '/patient/prescriptions': typeof PatientPrescriptionsRoute
   '/patient/profile': typeof PatientProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/patient/': typeof PatientIndexRoute
-  '/admin/patient-record/$patientId': typeof AdminPatientRecordPatientIdRoute
-  '/admin/visits/$visitId': typeof AdminVisitsVisitIdRoute
   '/patient/appointment/$appointmentId': typeof PatientAppointmentAppointmentIdRoute
 }
 export interface FileRouteTypes {
@@ -415,41 +225,20 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/patient'
-    | '/public-display'
     | '/register'
     | '/reset-password'
     | '/staff'
     | '/admin/account'
-    | '/admin/activity'
     | '/admin/analytics'
-    | '/admin/appointments'
-    | '/admin/billing'
-    | '/admin/branding'
     | '/admin/clinics'
-    | '/admin/data-management'
-    | '/admin/doctor-schedule'
-    | '/admin/documents'
-    | '/admin/follow-ups'
-    | '/admin/history'
-    | '/admin/live-queue'
-    | '/admin/medicine-library'
     | '/admin/patients'
-    | '/admin/queue'
-    | '/admin/reports'
-    | '/admin/settings'
-    | '/admin/staff'
     | '/patient/appointments'
     | '/patient/billing'
     | '/patient/dashboard'
-    | '/patient/documents'
-    | '/patient/get-token'
-    | '/patient/history'
-    | '/patient/join-queue'
+    | '/patient/prescriptions'
     | '/patient/profile'
     | '/admin/'
     | '/patient/'
-    | '/admin/patient-record/$patientId'
-    | '/admin/visits/$visitId'
     | '/patient/appointment/$appointmentId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -458,41 +247,20 @@ export interface FileRouteTypes {
     | '/complete-profile'
     | '/forgot-password'
     | '/login'
-    | '/public-display'
     | '/register'
     | '/reset-password'
     | '/staff'
     | '/admin/account'
-    | '/admin/activity'
     | '/admin/analytics'
-    | '/admin/appointments'
-    | '/admin/billing'
-    | '/admin/branding'
     | '/admin/clinics'
-    | '/admin/data-management'
-    | '/admin/doctor-schedule'
-    | '/admin/documents'
-    | '/admin/follow-ups'
-    | '/admin/history'
-    | '/admin/live-queue'
-    | '/admin/medicine-library'
     | '/admin/patients'
-    | '/admin/queue'
-    | '/admin/reports'
-    | '/admin/settings'
-    | '/admin/staff'
     | '/patient/appointments'
     | '/patient/billing'
     | '/patient/dashboard'
-    | '/patient/documents'
-    | '/patient/get-token'
-    | '/patient/history'
-    | '/patient/join-queue'
+    | '/patient/prescriptions'
     | '/patient/profile'
     | '/admin'
     | '/patient'
-    | '/admin/patient-record/$patientId'
-    | '/admin/visits/$visitId'
     | '/patient/appointment/$appointmentId'
   id:
     | '__root__'
@@ -503,41 +271,20 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/patient'
-    | '/public-display'
     | '/register'
     | '/reset-password'
     | '/staff'
     | '/admin/account'
-    | '/admin/activity'
     | '/admin/analytics'
-    | '/admin/appointments'
-    | '/admin/billing'
-    | '/admin/branding'
     | '/admin/clinics'
-    | '/admin/data-management'
-    | '/admin/doctor-schedule'
-    | '/admin/documents'
-    | '/admin/follow-ups'
-    | '/admin/history'
-    | '/admin/live-queue'
-    | '/admin/medicine-library'
     | '/admin/patients'
-    | '/admin/queue'
-    | '/admin/reports'
-    | '/admin/settings'
-    | '/admin/staff'
     | '/patient/appointments'
     | '/patient/billing'
     | '/patient/dashboard'
-    | '/patient/documents'
-    | '/patient/get-token'
-    | '/patient/history'
-    | '/patient/join-queue'
+    | '/patient/prescriptions'
     | '/patient/profile'
     | '/admin/'
     | '/patient/'
-    | '/admin/patient-record/$patientId'
-    | '/admin/visits/$visitId'
     | '/patient/appointment/$appointmentId'
   fileRoutesById: FileRoutesById
 }
@@ -549,7 +296,6 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   PatientRoute: typeof PatientRouteWithChildren
-  PublicDisplayRoute: typeof PublicDisplayRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   StaffRoute: typeof StaffRoute
@@ -606,13 +352,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PatientRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/public-display': {
-      id: '/public-display'
-      path: '/public-display'
-      fullPath: '/public-display'
-      preLoaderRoute: typeof PublicDisplayRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -648,39 +387,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAccountRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/activity': {
-      id: '/admin/activity'
-      path: '/activity'
-      fullPath: '/admin/activity'
-      preLoaderRoute: typeof AdminActivityRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/analytics': {
       id: '/admin/analytics'
       path: '/analytics'
       fullPath: '/admin/analytics'
       preLoaderRoute: typeof AdminAnalyticsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/appointments': {
-      id: '/admin/appointments'
-      path: '/appointments'
-      fullPath: '/admin/appointments'
-      preLoaderRoute: typeof AdminAppointmentsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/billing': {
-      id: '/admin/billing'
-      path: '/billing'
-      fullPath: '/admin/billing'
-      preLoaderRoute: typeof AdminBillingRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/branding': {
-      id: '/admin/branding'
-      path: '/branding'
-      fullPath: '/admin/branding'
-      preLoaderRoute: typeof AdminBrandingRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/clinics': {
@@ -690,88 +401,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminClinicsRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/data-management': {
-      id: '/admin/data-management'
-      path: '/data-management'
-      fullPath: '/admin/data-management'
-      preLoaderRoute: typeof AdminDataManagementRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/doctor-schedule': {
-      id: '/admin/doctor-schedule'
-      path: '/doctor-schedule'
-      fullPath: '/admin/doctor-schedule'
-      preLoaderRoute: typeof AdminDoctorScheduleRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/documents': {
-      id: '/admin/documents'
-      path: '/documents'
-      fullPath: '/admin/documents'
-      preLoaderRoute: typeof AdminDocumentsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/follow-ups': {
-      id: '/admin/follow-ups'
-      path: '/follow-ups'
-      fullPath: '/admin/follow-ups'
-      preLoaderRoute: typeof AdminFollowUpsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/history': {
-      id: '/admin/history'
-      path: '/history'
-      fullPath: '/admin/history'
-      preLoaderRoute: typeof AdminHistoryRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/live-queue': {
-      id: '/admin/live-queue'
-      path: '/live-queue'
-      fullPath: '/admin/live-queue'
-      preLoaderRoute: typeof AdminLiveQueueRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/medicine-library': {
-      id: '/admin/medicine-library'
-      path: '/medicine-library'
-      fullPath: '/admin/medicine-library'
-      preLoaderRoute: typeof AdminMedicineLibraryRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/patients': {
       id: '/admin/patients'
       path: '/patients'
       fullPath: '/admin/patients'
       preLoaderRoute: typeof AdminPatientsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/queue': {
-      id: '/admin/queue'
-      path: '/queue'
-      fullPath: '/admin/queue'
-      preLoaderRoute: typeof AdminQueueRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/reports': {
-      id: '/admin/reports'
-      path: '/reports'
-      fullPath: '/admin/reports'
-      preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/settings': {
-      id: '/admin/settings'
-      path: '/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/staff': {
-      id: '/admin/staff'
-      path: '/staff'
-      fullPath: '/admin/staff'
-      preLoaderRoute: typeof AdminStaffRouteImport
       parentRoute: typeof AdminRoute
     }
     '/patient/': {
@@ -802,32 +436,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PatientDashboardRouteImport
       parentRoute: typeof PatientRoute
     }
-    '/patient/documents': {
-      id: '/patient/documents'
-      path: '/documents'
-      fullPath: '/patient/documents'
-      preLoaderRoute: typeof PatientDocumentsRouteImport
-      parentRoute: typeof PatientRoute
-    }
-    '/patient/get-token': {
-      id: '/patient/get-token'
-      path: '/get-token'
-      fullPath: '/patient/get-token'
-      preLoaderRoute: typeof PatientGetTokenRouteImport
-      parentRoute: typeof PatientRoute
-    }
-    '/patient/history': {
-      id: '/patient/history'
-      path: '/history'
-      fullPath: '/patient/history'
-      preLoaderRoute: typeof PatientHistoryRouteImport
-      parentRoute: typeof PatientRoute
-    }
-    '/patient/join-queue': {
-      id: '/patient/join-queue'
-      path: '/join-queue'
-      fullPath: '/patient/join-queue'
-      preLoaderRoute: typeof PatientJoinQueueRouteImport
+    '/patient/prescriptions': {
+      id: '/patient/prescriptions'
+      path: '/prescriptions'
+      fullPath: '/patient/prescriptions'
+      preLoaderRoute: typeof PatientPrescriptionsRouteImport
       parentRoute: typeof PatientRoute
     }
     '/patient/profile': {
@@ -836,20 +449,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/patient/profile'
       preLoaderRoute: typeof PatientProfileRouteImport
       parentRoute: typeof PatientRoute
-    }
-    '/admin/patient-record/$patientId': {
-      id: '/admin/patient-record/$patientId'
-      path: '/patient-record/$patientId'
-      fullPath: '/admin/patient-record/$patientId'
-      preLoaderRoute: typeof AdminPatientRecordPatientIdRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/visits/$visitId': {
-      id: '/admin/visits/$visitId'
-      path: '/visits/$visitId'
-      fullPath: '/admin/visits/$visitId'
-      preLoaderRoute: typeof AdminVisitsVisitIdRouteImport
-      parentRoute: typeof AdminRoute
     }
     '/patient/appointment/$appointmentId': {
       id: '/patient/appointment/$appointmentId'
@@ -863,52 +462,18 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminAccountRoute: typeof AdminAccountRoute
-  AdminActivityRoute: typeof AdminActivityRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
-  AdminAppointmentsRoute: typeof AdminAppointmentsRoute
-  AdminBillingRoute: typeof AdminBillingRoute
-  AdminBrandingRoute: typeof AdminBrandingRoute
   AdminClinicsRoute: typeof AdminClinicsRoute
-  AdminDataManagementRoute: typeof AdminDataManagementRoute
-  AdminDoctorScheduleRoute: typeof AdminDoctorScheduleRoute
-  AdminDocumentsRoute: typeof AdminDocumentsRoute
-  AdminFollowUpsRoute: typeof AdminFollowUpsRoute
-  AdminHistoryRoute: typeof AdminHistoryRoute
-  AdminLiveQueueRoute: typeof AdminLiveQueueRoute
-  AdminMedicineLibraryRoute: typeof AdminMedicineLibraryRoute
   AdminPatientsRoute: typeof AdminPatientsRoute
-  AdminQueueRoute: typeof AdminQueueRoute
-  AdminReportsRoute: typeof AdminReportsRoute
-  AdminSettingsRoute: typeof AdminSettingsRoute
-  AdminStaffRoute: typeof AdminStaffRoute
   AdminIndexRoute: typeof AdminIndexRoute
-  AdminPatientRecordPatientIdRoute: typeof AdminPatientRecordPatientIdRoute
-  AdminVisitsVisitIdRoute: typeof AdminVisitsVisitIdRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountRoute: AdminAccountRoute,
-  AdminActivityRoute: AdminActivityRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
-  AdminAppointmentsRoute: AdminAppointmentsRoute,
-  AdminBillingRoute: AdminBillingRoute,
-  AdminBrandingRoute: AdminBrandingRoute,
   AdminClinicsRoute: AdminClinicsRoute,
-  AdminDataManagementRoute: AdminDataManagementRoute,
-  AdminDoctorScheduleRoute: AdminDoctorScheduleRoute,
-  AdminDocumentsRoute: AdminDocumentsRoute,
-  AdminFollowUpsRoute: AdminFollowUpsRoute,
-  AdminHistoryRoute: AdminHistoryRoute,
-  AdminLiveQueueRoute: AdminLiveQueueRoute,
-  AdminMedicineLibraryRoute: AdminMedicineLibraryRoute,
   AdminPatientsRoute: AdminPatientsRoute,
-  AdminQueueRoute: AdminQueueRoute,
-  AdminReportsRoute: AdminReportsRoute,
-  AdminSettingsRoute: AdminSettingsRoute,
-  AdminStaffRoute: AdminStaffRoute,
   AdminIndexRoute: AdminIndexRoute,
-  AdminPatientRecordPatientIdRoute: AdminPatientRecordPatientIdRoute,
-  AdminVisitsVisitIdRoute: AdminVisitsVisitIdRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
@@ -917,10 +482,7 @@ interface PatientRouteChildren {
   PatientAppointmentsRoute: typeof PatientAppointmentsRoute
   PatientBillingRoute: typeof PatientBillingRoute
   PatientDashboardRoute: typeof PatientDashboardRoute
-  PatientDocumentsRoute: typeof PatientDocumentsRoute
-  PatientGetTokenRoute: typeof PatientGetTokenRoute
-  PatientHistoryRoute: typeof PatientHistoryRoute
-  PatientJoinQueueRoute: typeof PatientJoinQueueRoute
+  PatientPrescriptionsRoute: typeof PatientPrescriptionsRoute
   PatientProfileRoute: typeof PatientProfileRoute
   PatientIndexRoute: typeof PatientIndexRoute
   PatientAppointmentAppointmentIdRoute: typeof PatientAppointmentAppointmentIdRoute
@@ -930,10 +492,7 @@ const PatientRouteChildren: PatientRouteChildren = {
   PatientAppointmentsRoute: PatientAppointmentsRoute,
   PatientBillingRoute: PatientBillingRoute,
   PatientDashboardRoute: PatientDashboardRoute,
-  PatientDocumentsRoute: PatientDocumentsRoute,
-  PatientGetTokenRoute: PatientGetTokenRoute,
-  PatientHistoryRoute: PatientHistoryRoute,
-  PatientJoinQueueRoute: PatientJoinQueueRoute,
+  PatientPrescriptionsRoute: PatientPrescriptionsRoute,
   PatientProfileRoute: PatientProfileRoute,
   PatientIndexRoute: PatientIndexRoute,
   PatientAppointmentAppointmentIdRoute: PatientAppointmentAppointmentIdRoute,
@@ -950,7 +509,6 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   PatientRoute: PatientRouteWithChildren,
-  PublicDisplayRoute: PublicDisplayRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   StaffRoute: StaffRoute,

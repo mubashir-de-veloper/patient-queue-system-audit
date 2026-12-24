@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 
-import { io as connect } from "socket.io-client";
 import { createLocalApp } from "../app.ts";
 import { createPostgresDatabase } from "../db/postgres.ts";
 
@@ -36,7 +35,6 @@ test(
       return body;
     }
     let instance: ReturnType<typeof createLocalApp> | undefined;
-    let socket: ReturnType<typeof connect> | undefined;
     let base = "";
     const password = "IntegrationPatient123!";
     async function start() {
@@ -59,7 +57,6 @@ test(
         const me = (await request("/auth/me", cookie)).data;
         const p = (await one<any>(instance!.db, "SELECT * FROM users WHERE id=?", me.id))!;
         const data = await bookedToken(instance!.db, p);
-        instance!.io.emit("queue:updated");
         return { status: 200, data, error: undefined, cookie: "" };
       }
       const response = await fetch(base + "/api" + path, {
@@ -148,14 +145,6 @@ test(
       assert.equal((await request("/patient/token", first.cookie, {})).status, 409);
       assert.equal((await action("open")).status, 200);
       assert.equal((await action("open")).status, 200);
-      socket = connect(base, { transports: ["websocket"], reconnection: false });
-      await new Promise<void>((resolve, reject) => {
-        socket!.once("connect", resolve);
-        socket!.once("connect_error", reject);
-      });
-      const event = new Promise<unknown[]>((resolve) =>
-        socket!.once("queue:updated", (...args: unknown[]) => resolve(args)),
-      );
       const duplicates = await Promise.all([
         request("__book-appointment", first.cookie, {}),
         request("/patient/token", first.cookie, {}),
@@ -166,7 +155,6 @@ test(
         (await request("/patient/state", first.cookie)).data.mine.id,
         duplicates[0]!.data.id,
       );
-      assert.deepEqual(await event, []);
       const token1 = duplicates[0]!.data;
       const token2 = (await request("__book-appointment", second.cookie, {})).data;
       assert.equal(token1.tokenNumber, 1);
@@ -246,7 +234,6 @@ test(
       assert.equal(permissions[0].anon_access, false);
       assert.equal(permissions[0].authenticated_access, false);
       assert.equal(permissions[0].patient_read, false);
-      socket.disconnect();
       await instance!.close();
       instance = undefined;
       await start();
@@ -262,7 +249,6 @@ test(
       assert.equal(relogin.status, 200);
       assert.notEqual(relogin.cookie, first.cookie);
     } finally {
-      socket?.disconnect();
       if (instance) await instance.close();
       // The generated identifier is validated and is exclusively this test's schema.
       if (!/^queuecare_test_[a-f0-9]{16}$/.test(schema)) throw new Error("Invalid cleanup schema.");

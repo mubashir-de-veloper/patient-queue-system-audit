@@ -233,6 +233,10 @@ it("reloads clinics and doctor-availability only on explicit clinic configuratio
 
   render(<DoctorHomeOverview />);
   await screen.findAllByText("Ali Raza");
+  await waitFor(() => {
+    expect(countPath("/admin/clinics")).toBe(1);
+    expect(countPath("/admin/doctor-availability")).toBe(1);
+  });
 
   const initialClinics = countPath("/admin/clinics");
   const initialAvailability = countPath("/admin/doctor-availability");

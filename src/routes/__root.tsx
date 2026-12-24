@@ -4,7 +4,6 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
-  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -14,7 +13,6 @@ import { Toaster } from "@/components/ui/sonner";
 
 import { AuthProvider } from "@/providers/auth-provider";
 import { ClinicProvider } from "@/providers/clinic-provider";
-import { QueueProvider } from "@/providers/queue-provider";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -122,18 +120,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const publicOnly = useRouterState({ select: (s) => s.location.pathname === "/public-display" });
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ClinicProvider publicOnly={publicOnly}>
-          <QueueProvider publicOnly={publicOnly}>
-            <a href="#main-content" className="skip-link">
-              Skip to content
-            </a>
-            <Outlet />
-            <Toaster position="top-center" />
-          </QueueProvider>
+        <ClinicProvider>
+          <a href="#main-content" className="skip-link">
+            Skip to content
+          </a>
+          <Outlet />
+          <Toaster position="top-center" />
         </ClinicProvider>
       </AuthProvider>
     </QueryClientProvider>

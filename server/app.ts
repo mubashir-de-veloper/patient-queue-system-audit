@@ -10,7 +10,6 @@ import express from "express";
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { Server } from "socket.io";
 import { ZodError } from "zod";
 import { createDatabase, type Database } from "./db/database.ts";
 import { ApiError } from "./middleware/auth.ts";
@@ -52,10 +51,6 @@ export function createLocalApp(options: {
       ? true
       : false;
   }
-  const io = new Server(http, {
-    serveClient: false,
-    allowRequest: (req, callback) => callback(null, allowedOrigin(req.headers.origin)),
-  });
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
@@ -72,10 +67,7 @@ export function createLocalApp(options: {
   app.use("/api/admin/visits", express.json({ limit: "64kb" }));
   app.use(express.json({ limit: "16kb" }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
-  const notify = (event: string) => {
-    io.emit(event);
-    io.emit("queue:updated");
-  }; // Invalidation only: no patient identifiers or private payloads.
+  const notify = (_event: string) => {};
   app.use("/api/auth", authRoutes(db));
   app.use(
     "/api/auth",
@@ -140,21 +132,17 @@ export function createLocalApp(options: {
   return {
     app,
     http,
-    io,
     db,
     close: () =>
       new Promise<void>((resolve) => {
-        io.close(async () => {
-          if (http.listening)
-            http.close(async () => {
-              await db.close();
-              resolve();
-            });
-          else {
+        if (http.listening)
+          http.close(async () => {
             await db.close();
             resolve();
-          }
-        });
+          });
+        else {
+          void Promise.resolve(db.close()).then(resolve);
+        }
       }),
   };
 }

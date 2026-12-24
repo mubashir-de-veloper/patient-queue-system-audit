@@ -6,6 +6,7 @@ const f = vi.hoisted(() => ({ api: vi.fn(), data: [] as unknown[], reload: vi.fn
 vi.mock("@/api/client", () => ({ api: f.api }));
 vi.mock("@/components/clinical", () => ({
   useClinicalData: () => ({ data: f.data, reload: f.reload, error: "" }),
+  useVisibilityRefresh: () => {},
 }));
 vi.mock("@/providers/clinic-provider", () => ({
   useClinicContext: () => ({ clinics: [{ id: "clinic", city: "Karachi", area: "Clifton" }] }),

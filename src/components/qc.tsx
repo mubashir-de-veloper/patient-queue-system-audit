@@ -3,7 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { TemporalInput } from "@/components/form-controls";
 import { subscribePending, isQueueActionPending } from "@/services/queue";
 import { cn } from "@/lib/utils";
-import type { Status } from "@/lib/queue-store";
+import type { Status } from "@/types/local";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export function Logo({ className, subtitle }: { className?: string; subtitle?: string }) {

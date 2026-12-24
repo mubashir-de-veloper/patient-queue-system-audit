@@ -17,7 +17,7 @@
       "destination": "/api/server"
     },
     {
-      "source": "/((?!api/|socket.io/|assets/|favicon.svg).*)",
+      "source": "/((?!api/|assets/|favicon.svg).*)",
       "destination": "/index.html"
     }
   ]

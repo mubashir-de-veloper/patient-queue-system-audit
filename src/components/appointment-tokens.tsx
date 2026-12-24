@@ -1,6 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Btn } from "@/components/qc";
-import { ConfirmAction } from "@/components/queue-feedback";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useClinicalData, useVisibilityRefresh } from "@/components/clinical";
 import { api } from "@/api/client";
 import { friendlyError } from "@/services/errors";
@@ -41,6 +51,38 @@ const STATUS_BADGE_MAP: Record<string, { label: string; cls: string }> = {
     cls: "border border-warning/30 bg-warning-soft text-warning",
   },
 };
+
+function ConfirmAction({
+  children,
+  title,
+  description,
+  cancel = "Cancel",
+  confirm,
+  onConfirm,
+}: {
+  children: ReactNode;
+  title: string;
+  description: string;
+  cancel?: string;
+  confirm: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent className="max-w-[calc(100vw-2rem)] rounded-2xl sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancel}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{confirm}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
 
 export function AppointmentStatusBadge({ status }: { status: string }) {
   const s = STATUS_BADGE_MAP[status] ?? {
