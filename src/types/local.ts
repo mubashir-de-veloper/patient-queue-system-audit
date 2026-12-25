@@ -29,6 +29,7 @@ export interface ClinicConfig {
   averageConsultationMinutes: number;
   tokenPrefix: string;
   publicDisplayShowNext: boolean;
+  workingDays?: number[];
 }
 export interface DailyQueue {
   id: string;

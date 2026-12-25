@@ -102,14 +102,12 @@ export function DoctorHomeOverview() {
   const [clinicFilter, setClinicFilter] = useState("all");
   const [viewFilter, setViewFilter] = useState<"today" | "upcoming">("today");
   const [searchQuery, setSearchQuery] = useState("");
-  const [clinicDays, setClinicDays] = useState<Record<string, string[]>>({});
   const [matchedPatientIds, setMatchedPatientIds] = useState<Set<string> | null>(null);
 
   // Reschedule modal state
   const [rescheduleApt, setRescheduleApt] = useState<Appointment | null>(null);
   const [rescheduleBusy, setRescheduleBusy] = useState(false);
   const [rescheduleError, setRescheduleError] = useState("");
-  const [availabilityTick, setAvailabilityTick] = useState(0);
 
   const reloadRef = useRef({
     today: todayRemote.reload,
@@ -130,7 +128,6 @@ export function DoctorHomeOverview() {
 
   const reloadClinicsAndAvailability = useCallback(() => {
     reloadRef.current.clinics();
-    setAvailabilityTick((t) => t + 1);
   }, []);
 
   useVisibilityRefresh(reloadAppointments);
@@ -163,50 +160,27 @@ export function DoctorHomeOverview() {
   }, [reloadAppointments, reloadClinicsAndAvailability]);
 
   const todayKey = todayRemote.data?.date ?? clinicTodayKey();
-  const clinics = clinicsRemote.data ?? todayRemote.data?.clinics ?? [];
-  const activeClinics = useMemo(() => clinics.filter((c) => c.active !== false), [clinics]);
-  const activeClinicIdsKey = useMemo(
-    () => activeClinics.map((c) => c.id).join(","),
-    [activeClinics],
+  const clinics = clinicsRemote.data ?? todayRemote.data?.clinics;
+  const activeClinics = useMemo(
+    () => (clinics ?? []).filter((c) => c.active !== false),
+    [clinics],
   );
   const allAppointments = allApptsRemote.data ?? [];
 
-  // Load working days for each clinic to display in Clinic Distribution
-  useEffect(() => {
-    const clinicIds = activeClinicIdsKey ? activeClinicIdsKey.split(",") : [];
-    if (!clinicIds.length) {
-      setClinicDays({});
-      return;
+  // Derive working days directly from clinic configuration (no extra per-clinic API calls).
+  const clinicDays = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const clinic of activeClinics) {
+      map[clinic.id] = Array.from(
+        new Set((clinic.workingDays ?? []).map((wd) => DAY_LABELS[wd] ?? "Mon")),
+      ).sort(
+        (a, b) =>
+          DISPLAY_DAY_ORDER.indexOf(a as (typeof DISPLAY_DAY_ORDER)[number]) -
+          DISPLAY_DAY_ORDER.indexOf(b as (typeof DISPLAY_DAY_ORDER)[number]),
+      );
     }
-    let cancelled = false;
-    void Promise.all(
-      clinicIds.map(async (clinicId) => {
-        try {
-          const res = await api<{ windows: ScheduleWindow[] }>(
-            `/admin/doctor-availability?clinicId=${encodeURIComponent(clinicId)}`,
-          );
-          const days = Array.from(
-            new Set((res.windows ?? []).map((w) => DAY_LABELS[w.weekday] ?? "Mon")),
-          ).sort(
-            (a, b) =>
-              DISPLAY_DAY_ORDER.indexOf(a as (typeof DISPLAY_DAY_ORDER)[number]) -
-              DISPLAY_DAY_ORDER.indexOf(b as (typeof DISPLAY_DAY_ORDER)[number]),
-          );
-          return [clinicId, days] as const;
-        } catch {
-          return [clinicId, [] as string[]] as const;
-        }
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      const map: Record<string, string[]> = {};
-      for (const [id, days] of entries) map[id] = days;
-      setClinicDays(map);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeClinicIdsKey, availabilityTick]);
+    return map;
+  }, [activeClinics]);
 
   // Also query clinical search when user types a disease/keyword
   useEffect(() => {

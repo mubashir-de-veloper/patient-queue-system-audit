@@ -1,8 +1,7 @@
-import { attentionLeaveRoutes } from "./routes/attention-leave.ts";
-import { tokenDocumentRoutes } from "./routes/token-documents.ts";
+import { clinicRoutes } from "./routes/clinics.ts";
+import { prescriptionRoutes } from "./routes/prescriptions.ts";
 import { workflowRoutes } from "./routes/workflow.ts";
 import { clinicalWorkflowRoutes } from "./routes/clinical-workflow.ts";
-import { availabilityRoutes } from "./routes/availability.ts";
 import { finalRoutes } from "./routes/final.ts";
 import { operationsRoutes } from "./routes/operations.ts";
 import type { DocumentStorage } from "./services/document-storage.ts";
@@ -17,7 +16,6 @@ import { configuredAuth, type AuthOptions } from "./services/identity.ts";
 import { extendedAuthRoutes } from "./routes/auth-extensions.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { clinicalRoutes } from "./routes/clinical.ts";
-import { queueRoutes } from "./routes/queue.ts";
 import type { ErrorRequestHandler } from "express";
 export function createLocalApp(options: {
   dbPath?: string;
@@ -76,15 +74,13 @@ export function createLocalApp(options: {
       ...options.auth,
     }),
   );
-  app.use("/api", attentionLeaveRoutes(db, notify));
-  app.use("/api", tokenDocumentRoutes(db));
+  app.use("/api", clinicRoutes(db));
+  app.use("/api", prescriptionRoutes(db));
   app.use("/api", workflowRoutes(db, notify));
   app.use("/api", clinicalWorkflowRoutes(db, options.storage));
-  app.use("/api", availabilityRoutes(db, notify));
   app.use("/api", finalRoutes(db, notify));
   app.use("/api", operationsRoutes(db, notify, options.storage));
   app.use("/api", clinicalRoutes(db, notify));
-  app.use("/api", queueRoutes(db, notify));
   app.use("/api", (_req, _res, next) =>
     next(new ApiError(404, "NOT_FOUND", "This API endpoint does not exist.")),
   );

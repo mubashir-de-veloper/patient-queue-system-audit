@@ -140,38 +140,36 @@ export function AppointmentSlotPicker({
     setClosingTime("");
     setError("");
     if (!clinicId || clinicId === "all") return;
-    const queryDate = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayKey;
     void api<{
-      slots: { value: string; label: string }[];
       workingDays?: number[];
       openingTime?: string;
       closingTime?: string;
-    }>(
-      `/appointments/available-slots?clinicId=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(queryDate)}${exclude ? "&exclude=" + encodeURIComponent(exclude) : ""}`,
-      { signal: controller.signal },
-    )
+    }>(`/clinics/${encodeURIComponent(clinicId)}/schedule`, { signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
         const wDays = data.workingDays ?? [];
         setWorkingDays(wDays);
         setOpeningTime(data.openingTime ?? "");
         setClosingTime(data.closingTime ?? "");
-        if (wDays.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(queryDate)) {
-          const wd = new Date(queryDate + "T12:00:00Z").getUTCDay();
-          if (queryDate < todayKey || !wDays.includes(wd)) {
-            const nextOpen = findNextOpenDay(todayKey, wDays);
-            setDay(nextOpen);
-            const parsed = parseDayKey(nextOpen);
-            setViewYear(parsed.year);
-            setViewMonth(parsed.month);
+        setDay((currentDay) => {
+          if (wDays.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(currentDay)) {
+            const wd = new Date(currentDay + "T12:00:00Z").getUTCDay();
+            if (currentDay < todayKey || !wDays.includes(wd)) {
+              const nextOpen = findNextOpenDay(todayKey, wDays);
+              const parsed = parseDayKey(nextOpen);
+              setViewYear(parsed.year);
+              setViewMonth(parsed.month);
+              return nextOpen;
+            }
           }
-        }
+          return currentDay;
+        });
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(friendlyError(e));
       });
     return () => controller.abort();
-  }, [clinicId, day, exclude, refresh, attempt, todayKey]);
+  }, [clinicId, refresh, attempt, todayKey]);
 
   const calendarCells = useMemo(() => {
     const firstDayOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay();

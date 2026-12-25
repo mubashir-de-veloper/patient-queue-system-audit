@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { atomic, one, many, type Database } from "../db/database.ts";
 import { ApiError } from "../middleware/auth.ts";
-import { clinicValue } from "./queueService.ts";
+import { clinicValue } from "./clinics.ts";
 import { validatePersonName, validatePhoneNumber } from "../../src/domain/input-validation.ts";
 import type {
   PatientProfile,
@@ -397,21 +397,6 @@ export async function startVisit(
         patientId,
         c.clinicId,
       );
-    else if (c.appointmentId)
-      token = await one<Row>(
-        db,
-        "SELECT t.* FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE t.appointment_id=? AND t.patient_id=? AND q.clinic_id=? AND t.status='serving'",
-        c.appointmentId,
-        patientId,
-        c.clinicId,
-      );
-    else
-      token = await one<Row>(
-        db,
-        "SELECT t.* FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE t.patient_id=? AND q.clinic_id=? AND t.status='serving'",
-        patientId,
-        c.clinicId,
-      );
     if (token?.["appointment_id"]) {
       const linked = String(token["appointment_id"]);
       if (c.appointmentId && c.appointmentId !== linked)
@@ -455,12 +440,6 @@ export async function startVisit(
         );
       const current = (await visitDetail(db, str(existing, "id"))) as ClinicalVisit;
       if (current.status === "in_progress") {
-        if (token && str(token, "status") !== "serving")
-          throw new ApiError(
-            409,
-            "TOKEN_NOT_SERVING",
-            "Call the patient before starting consultation.",
-          );
         await db
           .prepare(
             "UPDATE encounters SET token_id=COALESCE(token_id,?),queue_id=COALESCE(queue_id,?),appointment_id=COALESCE(appointment_id,?) WHERE id=?",
@@ -474,12 +453,6 @@ export async function startVisit(
       }
       return visitDetail(db, current.id);
     }
-    if (token && str(token, "status") !== "serving")
-      throw new ApiError(
-        409,
-        "TOKEN_NOT_SERVING",
-        "Call the patient before starting consultation.",
-      );
     if (appointment && str(appointment, "status") !== "scheduled")
       throw new ApiError(409, "APPOINTMENT_CLOSED", "This appointment is no longer scheduled.");
     if (!clinic.active && !token)
@@ -531,36 +504,40 @@ export async function saveVisit(db: Database, id: string, input: unknown, comple
     }
     const stamp = new Date().toISOString();
     if (complete && e["token_id"]) {
+      // Historical token-linked consultation: complete token/visit compatibility records
+      // without requiring the retired queue's serving state.
       const token = await one<Row>(
         db,
         "SELECT t.*,q.current_token_id FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE t.id=?",
         str(e, "token_id"),
       );
-      if (!token || token["status"] !== "serving" || token["current_token_id"] !== e["token_id"])
-        throw new ApiError(
-          409,
-          "TOKEN_NOT_SERVING",
-          "The linked token must be serving before completing this consultation.",
-        );
-      await db
-        .prepare("UPDATE tokens SET status='completed',completed_at=?,updated_at=? WHERE id=?")
-        .run(stamp, stamp, str(e, "token_id"));
-      await db
-        .prepare("UPDATE daily_queues SET current_token_id=NULL,updated_at=? WHERE id=?")
-        .run(stamp, str(e, "queue_id"));
-      await db
-        .prepare(
-          "INSERT INTO visits(id,clinic_id,patient_id,doctor_id,queue_id,token_id,completed_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(token_id) DO NOTHING",
-        )
-        .run(
-          randomUUID(),
-          str(e, "clinic_id"),
-          str(e, "patient_id"),
-          str(e, "doctor_id"),
-          str(e, "queue_id"),
-          str(e, "token_id"),
-          stamp,
-        );
+      if (token) {
+        if (token["status"] !== "completed") {
+          await db
+            .prepare(
+              "UPDATE tokens SET status='completed',completed_at=COALESCE(completed_at,?),updated_at=? WHERE id=?",
+            )
+            .run(stamp, stamp, str(e, "token_id"));
+        }
+        if (token["current_token_id"] === e["token_id"]) {
+          await db
+            .prepare("UPDATE daily_queues SET current_token_id=NULL,updated_at=? WHERE id=?")
+            .run(stamp, str(e, "queue_id"));
+        }
+        await db
+          .prepare(
+            "INSERT INTO visits(id,clinic_id,patient_id,doctor_id,queue_id,token_id,completed_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(token_id) DO NOTHING",
+          )
+          .run(
+            randomUUID(),
+            str(e, "clinic_id"),
+            str(e, "patient_id"),
+            str(e, "doctor_id"),
+            str(e, "queue_id"),
+            str(e, "token_id"),
+            stamp,
+          );
+      }
     }
     if (complete && e["appointment_id"]) {
       await db

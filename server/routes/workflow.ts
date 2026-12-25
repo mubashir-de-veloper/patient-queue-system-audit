@@ -6,8 +6,8 @@ import { atomic, one, many, type Database, type UserRow } from "../db/database.t
 import { requireRole, ApiError } from "../middleware/auth.ts";
 import { audit, authorizeClinic, idValue } from "../services/operations.ts";
 import { listClinics, appointments, pruneStaleUnrespondedAppointments } from "../services/clinics.ts";
-import { clinicDayKey } from "../../src/domain/queue.js";
-import type { Notify } from "./queue.ts";
+import { clinicDayKey } from "../../src/domain/clinic-date.js";
+type Notify = (event: string) => void;
 const like = (s: string) => "%" + s.replace(/[!%_]/g, (x) => "!" + x) + "%";
 const scope = (v: unknown) => (!v || v === "all" ? "all" : idValue.parse(v));
 const patientScope =
@@ -15,8 +15,7 @@ const patientScope =
 const patientOnly =
   "u.role='patient' AND NOT EXISTS(SELECT 1 FROM staff_profiles s WHERE s.user_id=u.id)";
 export async function appointmentFlow(db: Database, clinic: string, date?: string) {
-  const day = clinicDayKey();
-  const [rawAppointments, visits, tokens] = await Promise.all([
+  const [rawAppointments, visits] = await Promise.all([
     appointments(db, clinic === "all" ? undefined : clinic, date),
     many<{ id: string; appointment_id: string; status: string }>(
       db,
@@ -24,57 +23,20 @@ export async function appointmentFlow(db: Database, clinic: string, date?: strin
       clinic,
       clinic,
     ),
-    many<{
-      id: string;
-      appointment_id: string;
-      patient_id: string;
-      clinic_id: string;
-      status: string;
-    }>(
-      db,
-      "SELECT t.id,t.appointment_id,t.patient_id,q.clinic_id,t.status FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE q.queue_date=? AND (?='all' OR q.clinic_id=?) AND t.status IN ('waiting','serving','skipped')",
-      day,
-      clinic,
-      clinic,
-    ),
   ]);
   const list = await withAppointmentAttention(db, rawAppointments, (a) => a.id);
   return list.map((a) => {
-    const visit = visits.find((v) => v.appointment_id === a.id),
-      token = a.scheduledAt.startsWith(day)
-        ? tokens.find((t) => t.appointment_id === a.id)
-        : undefined;
+    const visit = visits.find((v) => v.appointment_id === a.id);
     return {
       ...a,
       visitId: visit?.id,
       visitStatus: visit?.status,
-      tokenId: token?.id,
-      tokenStatus: token?.status,
     };
   });
 }
 export function workflowRoutes(db: Database, notify: Notify) {
   const r = Router(),
     admin = requireRole(db, "admin");
-    r.get("/staff/appointment-flow", requireRole(db), async (req, res) => {
-      const u = res.locals["user"] as UserRow;
-      const clinic = scope(req.query["clinicId"]);
-  
-      if (clinic === "all" && u.role !== "admin") {
-        throw new ApiError(
-          403,
-          "CLINIC_FORBIDDEN",
-          "A specific assigned clinic is required.",
-        );
-      }
-  
-      await authorizeClinic(db, u, clinic, ["receptionist", "nurse"]);
-  
-      res.json({
-        success: true,
-        data: await appointmentFlow(db, clinic),
-      });
-    });
   r.get("/admin/appointment-flow", admin, async (req, res) =>
     res.json({ success: true, data: await appointmentFlow(db, scope(req.query["clinicId"])) }),
   );
@@ -83,25 +45,9 @@ export function workflowRoutes(db: Database, notify: Notify) {
       day = clinicDayKey(),
       start = new Date(day + "T00:00:00+05:00").toISOString(),
       end = new Date(Date.parse(start) + 86400000).toISOString();
-    const [clinics, a, queue, inProgress, completed, queueOnly] = await Promise.all([
+    const [clinics, a, inProgress, completed] = await Promise.all([
       listClinics(db, true),
       appointmentFlow(db, clinic, day),
-      many<{
-        id: string;
-        patient_id: string;
-        patient_name: string;
-        clinic_id: string;
-        clinic_name: string;
-        token_code: string;
-        status: string;
-        reason_for_visit: string;
-      }>(
-        db,
-        "SELECT t.id,t.patient_id,u.full_name patient_name,q.clinic_id,c.name clinic_name,t.token_code,t.status,t.reason_for_visit FROM tokens t JOIN daily_queues q ON q.id=t.queue_id JOIN users u ON u.id=t.patient_id JOIN clinics c ON c.id=q.clinic_id JOIN appointments ap ON ap.id=t.appointment_id WHERE q.queue_date=? AND c.active=1 AND ap.status<>'cancelled' AND (?='all' OR q.clinic_id=?) ORDER BY ap.scheduled_at,t.id",
-        day,
-        clinic,
-        clinic,
-      ),
       many<{
         id: string;
         patient_id: string;
@@ -122,13 +68,6 @@ export function workflowRoutes(db: Database, notify: Notify) {
         clinic,
         clinic,
       ),
-      one<{ n: number }>(
-        db,
-        "SELECT CAST(COUNT(*) AS INTEGER) n FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE q.queue_date=? AND t.status='completed' AND (?='all' OR q.clinic_id=?) AND NOT EXISTS(SELECT 1 FROM encounters e WHERE e.token_id=t.id)",
-        day,
-        clinic,
-        clinic,
-      ),
     ]);
     const active = clinics.filter((c) => c.active && (clinic === "all" || c.id === clinic));
     if (!active.length) {
@@ -140,7 +79,6 @@ export function workflowRoutes(db: Database, notify: Notify) {
           setup: "clinic",
           unscheduled: [],
           appointments: [],
-          queue: [],
           inProgress: [],
         },
       });
@@ -149,13 +87,12 @@ export function workflowRoutes(db: Database, notify: Notify) {
     res.json({
       success: true,
       data: {
-        completedToday: (completed?.n ?? 0) + (queueOnly?.n ?? 0),
+        completedToday: completed?.n ?? 0,
         date: day,
         clinics: active,
         setup: "ready",
         unscheduled: [],
         appointments: a.sort((x, y) => x.scheduledAt.localeCompare(y.scheduledAt)),
-        queue,
         inProgress,
       },
     });

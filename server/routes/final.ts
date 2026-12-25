@@ -1,5 +1,4 @@
 import { ensureAppointmentQueue } from "../services/appointment-tokens.ts";
-import { rememberSlot } from "../services/availability.ts";
 import { deliverEmails } from "../services/email.ts";
 import { SupabaseRecoveryOtp, type RecoveryOtpService } from "../services/supabase-recovery-otp.ts";
 import { Router } from "express";
@@ -8,19 +7,23 @@ import { createHash } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { atomic, one, many, type Database, type UserRow } from "../db/database.ts";
 import { ApiError, requireRole, sessionCookie, publicUser } from "../middleware/auth.ts";
-import { audit, authorizeClinic, notification, idValue, stamp } from "../services/operations.ts";
-import { createAppointment, appointments } from "../services/clinics.ts";
+import { audit, notification, idValue, stamp } from "../services/operations.ts";
+import {
+  appointments,
+  createAppointment,
+  pruneStaleUnrespondedAppointments,
+  validateClinicDate,
+} from "../services/clinics.ts";
 import {
   type DataRow,
   csv,
   dateRange,
   reportRows,
-  validateSlot,
   wallTime,
 } from "../services/final.ts";
-import { clinicDayKey } from "../../src/domain/queue.js";
+import { clinicDayKey } from "../../src/domain/clinic-date.js";
 import { validatePassword } from "../../src/domain/input-validation.ts";
-import type { Notify } from "./queue.ts";
+type Notify = (event: string) => void;
 const text = z.string().trim().max(250),
   image = z.union([
     z.literal(""),
@@ -65,7 +68,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
   );
   r.get("/admin/exports/:kind", admin, async (req, res) => {
     const kind = z
-      .enum(["appointments", "billing", "payments", "patients", "visits"])
+      .enum(["appointments", "patients", "visits"])
       .parse(req.params["kind"]);
     const data = await reports(req.query);
     let rows: Record<string, unknown>[] = [];
@@ -78,7 +81,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
             : ""),
         ...(scope(req.query) ? [scope(req.query)!, scope(req.query)!] : []),
       );
-    else rows = kind === "billing" ? data.invoices : kind === "visits" ? data.visits : data[kind];
+    else rows = kind === "visits" ? data.visits : data.appointments;
     await audit(
       db,
       user(res).id,
@@ -111,21 +114,11 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
       ),
       many<{ id: string; label: string; detail: string; clinic_id: string }>(
         db,
-        "SELECT id,clinic_id,invoice_number label,status detail FROM invoices WHERE LOWER(invoice_number) LIKE LOWER(?) ESCAPE '!' LIMIT 8",
-        value,
-      ),
-      many<{ id: string; label: string; detail: string; clinic_id: string }>(
-        db,
         "SELECT a.id,a.clinic_id,a.id label,u.full_name detail FROM appointments a JOIN users u ON u.id=a.patient_id WHERE LOWER(a.id) LIKE LOWER(?) ESCAPE '!' LIMIT 8",
         value,
       ),
-      many<{ id: string; label: string; detail: string; clinic_id: string }>(
-        db,
-        "SELECT t.id,t.token_code label,q.queue_date detail,q.clinic_id FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE LOWER(t.token_code) LIKE LOWER(?) ESCAPE '!' ORDER BY t.created_at DESC LIMIT 8",
-        value,
-      ),
     ]);
-    const types = ["patient", "clinic", "invoice", "appointment", "token"];
+    const types = ["patient", "clinic", "appointment"];
     sets.forEach((set, index) =>
       set.forEach((x) =>
         results.push({
@@ -133,25 +126,10 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
           type: types[index],
           href:
             index === 0
-              ? "/admin/patient-record/" + encodeURIComponent(x.id)
+              ? "/admin/patients?patientId=" + encodeURIComponent(x.id)
               : index === 1
                 ? "/admin/clinics?clinicId=" + encodeURIComponent(x.id)
-                : index === 2
-                  ? "/admin/billing?invoiceId=" +
-                    encodeURIComponent(x.id) +
-                    "&clinicId=" +
-                    encodeURIComponent(x.clinic_id)
-                  : index === 3
-                    ? "/admin/appointments?appointmentId=" +
-                      encodeURIComponent(x.id) +
-                      "&clinicId=" +
-                      encodeURIComponent(x.clinic_id)
-                    : "/admin/history?tokenId=" +
-                      encodeURIComponent(x.id) +
-                      "&clinicId=" +
-                      encodeURIComponent(x.clinic_id) +
-                      "&date=" +
-                      new Date(x.detail).toISOString().slice(0, 10),
+                : "/admin/patients?appointmentId=" + encodeURIComponent(x.id),
         }),
       ),
     );
@@ -175,7 +153,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
         scheduled_at: string;
       }>(db, "SELECT clinic_id,patient_id,status,scheduled_at FROM appointments WHERE id=?", id);
       if (!a) throw new ApiError(404, "NOT_FOUND", "Appointment not found.");
-      await authorizeClinic(db, u, a.clinic_id, ["receptionist"]);
+      if (u.role !== "admin") throw new ApiError(403, "FORBIDDEN", "Admin access required.");
       const linked = await one<{ status: string }>(
         db,
         "SELECT status FROM tokens WHERE appointment_id=?",
@@ -216,22 +194,20 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
         c.scheduledAt !== a.scheduled_at ||
         (a.status === "cancelled" && !["cancelled", "no_show"].includes(c.status))
       ) {
-        const slot = await validateSlot(db, a.clinic_id, c.scheduledAt, id);
-        await rememberSlot(db, id, slot);
+        await validateClinicDate(db, a.clinic_id, c.scheduledAt);
       }
       if (c.status === "checked_in") {
         if (c.scheduledAt.slice(0, 10) !== clinicDayKey())
           throw new ApiError(409, "WRONG_DAY", "Check in on the appointment date.");
         const p = await one<UserRow>(db, "SELECT * FROM users WHERE id=?", a.patient_id);
         if (!p) throw new ApiError(404, "NOT_FOUND", "Patient not found.");
-        if (!linked)
-          throw new ApiError(
-            409,
-            "APPOINTMENT_REQUIRED",
-            "This historical appointment does not have an appointment token.",
-          );
       }
-      await ensureAppointmentQueue(db, a.clinic_id, c.scheduledAt.slice(0, 10), u.id);
+      // Compatibility for legacy DB triggers (`appointment_token_guard` / `sync_appointment_token`):
+      // only ensure a target `daily_queues` row when moving a historical token-linked appointment
+      // to a different date. New token-free appointments never create `daily_queues` rows.
+      if (linked && c.scheduledAt.slice(0, 10) !== a.scheduled_at.slice(0, 10)) {
+        await ensureAppointmentQueue(db, a.clinic_id, c.scheduledAt.slice(0, 10), u.id);
+      }
       await db
         .prepare("UPDATE appointments SET status=?,scheduled_at=?,updated_at=? WHERE id=?")
         .run(
@@ -262,13 +238,8 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
     });
     send(res, { id });
   });
-  r.get("/schedule", auth, async (req, res) => {
-    const clinic = scope(req.query),
-      u = user(res);
-    if (u.role !== "admin") {
-      if (!clinic) throw new ApiError(403, "FORBIDDEN", "Choose an assigned clinic.");
-      await authorizeClinic(db, u, clinic, ["receptionist"]);
-    }
+  r.get("/schedule", admin, async (req, res) => {
+    const clinic = scope(req.query);
     res.json({ success: true, data: await appointments(db, clinic) });
   });
   const follows = async (patientId?: string, clinic?: string) =>
@@ -404,7 +375,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
               email: z.union([z.literal(""), z.string().email().max(254)]),
               logo_url: image,
               footer: z.string().trim().max(500),
-              slot_minutes: z.number().int().min(5).max(120),
+              slot_minutes: z.number().int().min(5).max(120).optional(),
             })
             .strict(),
         })
@@ -439,7 +410,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
           c.clinic.email,
           c.clinic.logo_url,
           c.clinic.footer,
-          c.clinic.slot_minutes,
+          c.clinic.slot_minutes ?? 15,
           stamp(),
         );
       await audit(db, user(res).id, "clinic.branding_updated", "clinic", clinic, clinic);
@@ -460,7 +431,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
     await pruneStaleUnrespondedAppointments(db);
     const id = user(res).id;
     const clinicFilter = scope(req.query);
-    const [appts, visits, rx, docs, bills, notes, followups] = await Promise.all([
+    const [appts, visits, rx, docs, notes, followups] = await Promise.all([
       many(
         db,
         "SELECT a.id,a.clinic_id,a.scheduled_at,CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END status,c.name clinic_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id WHERE a.patient_id=? AND (CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END) IN ('scheduled','confirmed','checked_in') AND substr(a.scheduled_at,1,10)>=?" +
@@ -485,11 +456,6 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
         "SELECT id,title,created_at FROM patient_documents WHERE patient_id=? AND status='ready' AND patient_visible=1 ORDER BY created_at DESC LIMIT 1",
         id,
       ),
-      one(
-        db,
-        "SELECT COALESCE(SUM(balance),0) balance, COUNT(*) unpaid_count FROM invoices WHERE patient_id=? AND status IN ('unpaid','partially_paid')",
-        id,
-      ),
       many(
         db,
         "SELECT id,title,message,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 4",
@@ -497,6 +463,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
       ),
       follows(id),
     ]);
+    const bills = { balance: 0, unpaid_count: 0 };
     res.json({
       success: true,
       data: {

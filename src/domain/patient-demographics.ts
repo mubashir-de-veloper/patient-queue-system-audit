@@ -1,4 +1,4 @@
-import { clinicDayKey } from "./queue.js";
+import { clinicDayKey } from "./clinic-date.js";
 export const patientToday = (now = new Date()) => clinicDayKey(now);
 export function validBirthDate(value: string, today = patientToday()): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today) return false;

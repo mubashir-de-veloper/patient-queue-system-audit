@@ -8,12 +8,7 @@ import { Logo } from "@/components/qc";
 export const Route = createFileRoute("/account")({
   component: () => {
     const { profile } = useAuth();
-    const backTo =
-      profile?.role === "admin"
-        ? "/admin"
-        : profile?.role === "receptionist" || profile?.role === "nurse"
-          ? "/staff"
-          : "/patient/dashboard";
+    const backTo = profile?.role === "admin" ? "/admin" : "/patient/dashboard";
     return (
       <ProtectedRoute role={profile?.role ?? "patient"}>
         <div className="min-h-screen bg-background">

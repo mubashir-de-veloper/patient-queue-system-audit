@@ -9,7 +9,7 @@ import { useClinicalData, ClinicalLoading } from "@/components/clinical";
 import { validatePassword } from "@/domain/input-validation";
 import { friendlyError } from "@/services/errors";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { AppointmentStatusBadge } from "@/components/appointment-tokens";
+import { AppointmentStatusBadge } from "@/components/appointment-status-badge";
 import { formatDateOnly, formatDateTime } from "@/domain/date-format";
 import { Check, Lock, Search } from "lucide-react";
 import { beginGoogleLogin } from "@/services/auth";

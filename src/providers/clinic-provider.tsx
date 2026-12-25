@@ -54,11 +54,7 @@ export function ClinicProvider({
     const refresh = async () => {
       try {
         const list = await api<ClinicOption[]>(
-          !publicOnly && profile?.role === "admin"
-            ? "/admin/clinics"
-            : !publicOnly && (profile?.role === "nurse" || profile?.role === "receptionist")
-              ? "/staff/clinics"
-              : "/clinics",
+          !publicOnly && profile?.role === "admin" ? "/admin/clinics" : "/clinics",
         );
         if (!active) return;
         if (profile?.role === "admin") seedClinicalCache("/admin/clinics", list);

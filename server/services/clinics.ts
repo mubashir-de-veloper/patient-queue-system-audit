@@ -1,58 +1,31 @@
-import { appointmentToken } from "./appointment-tokens.ts";
-import { rememberSlot } from "./availability.ts";
-import { validateSlot } from "./final.ts";
 import { audit, notification } from "./operations.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { atomic, one, many, type Database } from "../db/database.ts";
 import { ApiError } from "../middleware/auth.ts";
-import { clinicDayKey } from "../../src/domain/queue.js";
-import { clinicValue } from "./queueService.ts";
-import type { ManagedClinic, AllClinicsState, Appointment } from "../../src/types/local.ts";
+import { clinicDayKey } from "../../src/domain/clinic-date.js";
+import type { ClinicConfig, ManagedClinic, AllClinicsState, Appointment } from "../../src/types/local.ts";
 
-export async function listClinics(db: Database, includeInactive = false): Promise<ManagedClinic[]> {
-  const [rows, durations] = await Promise.all([
-    many<{
-      id: string;
-      city: string | null;
-      area: string | null;
-      active: number;
-      consultation_fee: number | null;
-      name: string;
-      display_name: string;
-      address: string;
-      phone: string;
-      department: string;
-      doctor_name: string;
-      opening_time: string;
-      closing_time: string;
-      token_prefix: string;
-      public_display_show_next: number;
-    }>(
-      db,
-      `SELECT * FROM clinics ${includeInactive ? "" : "WHERE active=1"} ORDER BY created_at,id`,
-    ),
-    many<{ clinic_id: string; called_at: string; completed_at: string }>(
-      db,
-      "SELECT clinic_id,called_at,completed_at FROM (SELECT q.clinic_id,t.called_at,t.completed_at,ROW_NUMBER() OVER(PARTITION BY q.clinic_id ORDER BY t.completed_at DESC) rn FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE t.status='completed' AND t.called_at IS NOT NULL AND t.completed_at IS NOT NULL AND t.skipped_at IS NULL) ranked WHERE rn<=30",
-    ),
-  ]);
-  const byClinic = new Map<string, number[]>();
-  for (const r of durations) {
-    const m = (Date.parse(r.completed_at) - Date.parse(r.called_at)) / 60000;
-    if (!Number.isFinite(m) || m < 0.5 || m > 120) continue;
-    const list = byClinic.get(r.clinic_id) ?? [];
-    list.push(m);
-    byClinic.set(r.clinic_id, list);
-  }
-  const estimateFor = (clinicId: string) => {
-    const minutes = (byClinic.get(clinicId) ?? []).sort((a, b) => a - b);
-    if (minutes.length < 5) return 5;
-    const mid = Math.floor(minutes.length / 2);
-    const median = minutes.length % 2 ? minutes[mid]! : (minutes[mid - 1]! + minutes[mid]!) / 2;
-    return Math.min(30, Math.max(2, Math.round(median)));
-  };
-  return rows.map((c) => ({
+interface ClinicDbRow {
+  id: string;
+  city: string | null;
+  area: string | null;
+  active: number;
+  consultation_fee: number | null;
+  name: string;
+  display_name: string;
+  address: string;
+  phone: string;
+  department: string;
+  doctor_name: string;
+  opening_time: string;
+  closing_time: string;
+  token_prefix: string;
+  public_display_show_next: number;
+}
+
+function mapClinicRow(c: ClinicDbRow): ManagedClinic {
+  return {
     id: c.id,
     city: c.city,
     area: c.area,
@@ -66,9 +39,116 @@ export async function listClinics(db: Database, includeInactive = false): Promis
     doctorName: c.doctor_name,
     openingTime: c.opening_time,
     closingTime: c.closing_time,
-    averageConsultationMinutes: estimateFor(c.id),
+    averageConsultationMinutes: 5,
     tokenPrefix: c.token_prefix,
     publicDisplayShowNext: Boolean(c.public_display_show_next),
+  };
+}
+
+export async function clinicValue(db: Database, clinicId = "northstar"): Promise<ClinicConfig> {
+  const c = await one<ClinicDbRow>(db, "SELECT * FROM clinics WHERE id=?", clinicId);
+  if (!c) throw new ApiError(404, "CLINIC_NOT_FOUND", "This clinic is unavailable.");
+  return mapClinicRow(c);
+}
+
+/**
+ * Compatibility-backed clinic schedule: reads operating days from `doctor_availability`
+ * rows associated with this clinic (defaulting to all 7 days when none exist) and
+ * opening/closing times authoritatively from `clinics`.
+ */
+export async function clinicSchedule(db: Database, clinicId: string) {
+  const clinic = await one<{
+    active: number;
+    opening_time: string;
+    closing_time: string;
+  }>(db, "SELECT active,opening_time,closing_time FROM clinics WHERE id=?", clinicId);
+  if (!clinic || !clinic.active)
+    throw new ApiError(409, "CLINIC_INACTIVE", "Choose an active clinic.");
+  const doctor = await one<{ id: string }>(
+    db,
+    "SELECT id FROM users WHERE role='admin' ORDER BY created_at,id LIMIT 1",
+  );
+  const rows = doctor
+    ? await many<{ weekday: number }>(
+        db,
+        "SELECT DISTINCT weekday FROM doctor_availability WHERE doctor_user_id=? AND clinic_id=? ORDER BY weekday",
+        doctor.id,
+        clinicId,
+      )
+    : [];
+  const workingDays =
+    rows.length > 0 ? rows.map((r) => Number(r.weekday)) : [0, 1, 2, 3, 4, 5, 6];
+  return {
+    workingDays,
+    openingTime: clinic.opening_time,
+    closingTime: clinic.closing_time,
+    timezone: "Asia/Karachi",
+  };
+}
+
+const hhmmToMinutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+
+export async function validateClinicDate(db: Database, clinicId: string, scheduledAt: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(scheduledAt)) {
+    throw new ApiError(400, "INVALID_INPUT", "Choose a valid date and time.");
+  }
+  const parsed = new Date(scheduledAt + ":00Z");
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 16) !== scheduledAt) {
+    throw new ApiError(400, "INVALID_INPUT", "Choose a valid date and time.");
+  }
+  const day = scheduledAt.slice(0, 10);
+  if (day < clinicDayKey()) {
+    throw new ApiError(400, "PAST_DATE", "Choose today or an upcoming date.");
+  }
+  const schedule = await clinicSchedule(db, clinicId);
+  const weekday = new Date(day + "T12:00:00Z").getUTCDay();
+  if (!schedule.workingDays.includes(weekday)) {
+    throw new ApiError(
+      409,
+      "CLINIC_CLOSED",
+      "This clinic is closed on the selected day. Please choose an open working day.",
+    );
+  }
+  const chosenMins = hhmmToMinutes(scheduledAt.slice(11, 16));
+  const openMins = hhmmToMinutes(schedule.openingTime);
+  const closeMins = hhmmToMinutes(schedule.closingTime);
+  if (chosenMins < openMins || chosenMins >= closeMins) {
+    throw new ApiError(
+      409,
+      "OUTSIDE_HOURS",
+      "Selected appointment time is outside clinic hours.",
+    );
+  }
+  return schedule;
+}
+
+export async function listClinics(db: Database, includeInactive = false): Promise<ManagedClinic[]> {
+  const [rows, doctor] = await Promise.all([
+    many<ClinicDbRow>(
+      db,
+      `SELECT * FROM clinics ${includeInactive ? "" : "WHERE active=1"} ORDER BY created_at,id`,
+    ),
+    one<{ id: string }>(
+      db,
+      "SELECT id FROM users WHERE role='admin' ORDER BY created_at,id LIMIT 1",
+    ),
+  ]);
+  const dayRows = doctor
+    ? await many<{ clinic_id: string; weekday: number }>(
+        db,
+        "SELECT DISTINCT clinic_id, weekday FROM doctor_availability WHERE doctor_user_id=? ORDER BY weekday",
+        doctor.id,
+      )
+    : [];
+  const workingDaysByClinic = new Map<string, number[]>();
+  for (const r of dayRows) {
+    const list = workingDaysByClinic.get(r.clinic_id) ?? [];
+    list.push(Number(r.weekday));
+    workingDaysByClinic.set(r.clinic_id, list);
+  }
+  return rows.map((c) => ({
+    ...mapClinicRow(c),
+    workingDays: workingDaysByClinic.get(c.id) ?? [0, 1, 2, 3, 4, 5, 6],
   }));
 }
 const clinicSchema = z
@@ -88,6 +168,7 @@ const clinicSchema = z
     avgMin: z.number().int().min(1).max(120).optional(),
     active: z.boolean(),
     consultationFee: z.coerce.number().int().min(0).max(10000000).nullable().optional(),
+    workingDays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   })
   .strict()
   .refine((c) => c.opening < c.closing, { message: "Closing time must be after opening time." });
@@ -168,70 +249,87 @@ export async function saveClinic(
       "SELECT id FROM users WHERE role IN ('admin', 'doctor') ORDER BY created_at,id LIMIT 1",
     );
     if (doctor) {
-      await db
-        .prepare("DELETE FROM doctor_availability WHERE doctor_user_id=? AND clinic_id=?")
-        .run(doctor.id, clinicId);
-      for (let weekday = 0; weekday < 7; weekday++) {
+      if (c.workingDays && c.workingDays.length > 0) {
+        const uniqueDays = Array.from(new Set(c.workingDays)).sort((a, b) => a - b);
         await db
-          .prepare(
-            "INSERT INTO doctor_availability (id,doctor_user_id,clinic_id,weekday,start_time,end_time,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
-          )
-          .run(randomUUID(), doctor.id, clinicId, weekday, c.opening, c.closing, stamp, stamp);
+          .prepare("DELETE FROM doctor_availability WHERE doctor_user_id=? AND clinic_id=?")
+          .run(doctor.id, clinicId);
+        for (const weekday of uniqueDays) {
+          await db
+            .prepare(
+              "INSERT INTO doctor_availability (id,doctor_user_id,clinic_id,weekday,start_time,end_time,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            )
+            .run(randomUUID(), doctor.id, clinicId, weekday, c.opening, c.closing, stamp, stamp);
+        }
+      } else if (id) {
+        const existingDays = await many<{ weekday: number }>(
+          db,
+          "SELECT DISTINCT weekday FROM doctor_availability WHERE doctor_user_id=? AND clinic_id=?",
+          doctor.id,
+          clinicId,
+        );
+        if (existingDays.length > 0) {
+          await db
+            .prepare(
+              "UPDATE doctor_availability SET start_time=?,end_time=?,updated_at=? WHERE doctor_user_id=? AND clinic_id=?",
+            )
+            .run(c.opening, c.closing, stamp, doctor.id, clinicId);
+        } else {
+          for (let weekday = 0; weekday < 7; weekday++) {
+            await db
+              .prepare(
+                "INSERT INTO doctor_availability (id,doctor_user_id,clinic_id,weekday,start_time,end_time,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+              )
+              .run(randomUUID(), doctor.id, clinicId, weekday, c.opening, c.closing, stamp, stamp);
+          }
+        }
+      } else {
+        for (let weekday = 0; weekday < 7; weekday++) {
+          await db
+            .prepare(
+              "INSERT INTO doctor_availability (id,doctor_user_id,clinic_id,weekday,start_time,end_time,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            )
+            .run(randomUUID(), doctor.id, clinicId, weekday, c.opening, c.closing, stamp, stamp);
+        }
       }
     }
-    return (await clinicValue(db, clinicId)) as ManagedClinic;
+    const savedClinic = await clinicValue(db, clinicId);
+    const savedSchedule = savedClinic.active ? await clinicSchedule(db, clinicId) : null;
+    return {
+      ...savedClinic,
+      workingDays: savedSchedule?.workingDays ?? [],
+    } as ManagedClinic;
   });
 }
 export async function allClinicsState(db: Database): Promise<AllClinicsState> {
   const day = clinicDayKey();
-  const [clinicList, queues, liveTokens, tokenCounts, apptCounts, distinct] = await Promise.all([
+  const [clinicList, apptCounts, completedCounts, distinct] = await Promise.all([
     listClinics(db, true),
-    many<{ clinic_id: string; status: "open" | "paused" | "closed" }>(
-      db,
-      "SELECT clinic_id, status FROM daily_queues WHERE queue_date=?",
-      day,
-    ),
-    many<{ clinic_id: string; status: string; token_code: string }>(
-      db,
-      "SELECT q.clinic_id, t.status, t.token_code FROM tokens t JOIN daily_queues q ON q.id=t.queue_id JOIN appointments a ON a.id=t.appointment_id JOIN clinics c ON c.id=a.clinic_id WHERE q.queue_date=? AND t.status IN ('waiting','serving') AND a.status='scheduled' AND c.active=1",
-      day,
-    ),
-    many<{ clinic_id: string; patients: number; completed: number }>(
-      db,
-      "SELECT q.clinic_id, CAST(COUNT(DISTINCT t.patient_id) AS INTEGER) patients, CAST(COALESCE(SUM(CASE WHEN t.status='completed' THEN 1 ELSE 0 END),0) AS INTEGER) completed FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE q.queue_date=? GROUP BY q.clinic_id",
-      day,
-    ),
     many<{ clinic_id: string; n: number }>(
       db,
       "SELECT clinic_id, CAST(COUNT(*) AS INTEGER) n FROM appointments WHERE substr(scheduled_at,1,10)=? AND status<>'cancelled' GROUP BY clinic_id",
       day,
     ),
+    many<{ clinic_id: string; completed: number; patients: number }>(
+      db,
+      "SELECT clinic_id, CAST(COUNT(*) AS INTEGER) completed, CAST(COUNT(DISTINCT patient_id) AS INTEGER) patients FROM encounters WHERE substr(visit_at,1,10)=? AND status='completed' GROUP BY clinic_id",
+      day,
+    ),
     one<{ n: number }>(
       db,
-      "SELECT CAST(COUNT(DISTINCT t.patient_id) AS INTEGER) n FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE q.queue_date=?",
+      "SELECT CAST(COUNT(DISTINCT patient_id) AS INTEGER) n FROM appointments WHERE substr(scheduled_at,1,10)=? AND status<>'cancelled'",
       day,
     ),
   ]);
-  const queueStatusByClinic = new Map(queues.map((q) => [q.clinic_id, q.status]));
-  const waitingByClinic = new Map<string, number>();
-  const servingByClinic = new Map<string, string>();
-  for (const row of liveTokens) {
-    if (row.status === "waiting") {
-      waitingByClinic.set(row.clinic_id, (waitingByClinic.get(row.clinic_id) ?? 0) + 1);
-    } else if (row.status === "serving" && !servingByClinic.has(row.clinic_id)) {
-      servingByClinic.set(row.clinic_id, row.token_code);
-    }
-  }
-  const countsByClinic = new Map(tokenCounts.map((r) => [r.clinic_id, r]));
+  const countsByClinic = new Map(completedCounts.map((r) => [r.clinic_id, r]));
   const apptsByClinic = new Map(apptCounts.map((r) => [r.clinic_id, r.n]));
   const clinics = clinicList.map((clinic) => {
     const cCounts = countsByClinic.get(clinic.id);
-    const status = clinic.active === false ? "unavailable" : (queueStatusByClinic.get(clinic.id) ?? "unavailable");
     return {
       clinic,
-      status,
-      waiting: waitingByClinic.get(clinic.id) ?? 0,
-      currentToken: servingByClinic.get(clinic.id) ?? null,
+      status: clinic.active === false ? ("unavailable" as const) : ("open" as const),
+      waiting: 0,
+      currentToken: null,
       appointments: apptsByClinic.get(clinic.id) ?? 0,
       completed: cCounts?.completed ?? 0,
       patients: cCounts?.patients ?? 0,
@@ -242,7 +340,7 @@ export async function allClinicsState(db: Database): Promise<AllClinicsState> {
     totals: {
       clinics: clinics.length,
       patients: distinct?.n ?? 0,
-      waiting: clinics.reduce((sum, c) => sum + c.waiting, 0),
+      waiting: 0,
       appointments: clinics.reduce((sum, c) => sum + c.appointments, 0),
       completed: clinics.reduce((sum, c) => sum + c.completed, 0),
     },
@@ -367,9 +465,9 @@ export async function createAppointment(
       clinicId,
       c.scheduledAt,
     );
-    if (previous) return { id: previous.id, token: await appointmentToken(db, previous.id) };
-    const slot = await validateSlot(db, clinicId, c.scheduledAt);
+    if (previous) return { id: previous.id, token: null };
     if (!clinic.active) throw new ApiError(409, "CLINIC_INACTIVE", "This clinic is inactive.");
+    await validateClinicDate(db, clinicId, c.scheduledAt);
     const patientUser = await one<{ id: string; full_name: string }>(
       db,
       "SELECT id,full_name FROM users WHERE id=? AND role='patient' AND NOT EXISTS (SELECT 1 FROM staff_profiles sp WHERE sp.user_id=users.id)",
@@ -380,7 +478,7 @@ export async function createAppointment(
     const storedPatientName = "";
     const id = randomUUID(),
       stamp = new Date().toISOString();
-    // Appointment wall times are clinic-local (Asia/Karachi), matching queue dates.
+    // Appointment wall times are clinic-local (Asia/Karachi).
     await db
       .prepare(
         "INSERT INTO appointments (id,clinic_id,patient_id,scheduled_at,status,reason,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -392,7 +490,6 @@ export async function createAppointment(
           "INSERT INTO appointment_context (appointment_id,patient_notes,patient_name,patient_age,created_at,updated_at) VALUES (?,?,?,?,?,?)",
         )
         .run(id, c.patientNotes ?? "", storedPatientName, c.patientAge ?? null, stamp, stamp);
-    await rememberSlot(db, id, slot);
     await audit(db, adminId, "appointment.booked", "appointment", id, clinicId);
     await notification(
       db,
@@ -404,7 +501,7 @@ export async function createAppointment(
       id,
       clinicId,
     );
-    return { id, token: await appointmentToken(db, id) };
+    return { id, token: null };
   });
 }
 

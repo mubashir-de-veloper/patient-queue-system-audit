@@ -102,37 +102,22 @@ function ClinicsAndSchedule() {
     () => (clinicsRemote.data ?? []).filter((c) => c.active !== false),
     [clinicsRemote.data],
   );
-  const activeClinicIdsKey = useMemo(() => clinics.map((c) => c.id).join(","), [clinics]);
 
   useEffect(() => {
-    const clinicIds = activeClinicIdsKey ? activeClinicIdsKey.split(",") : [];
-    if (!clinicIds.length) {
-      setSchedules({});
-      return;
+    const map: Record<string, ClinicScheduleInfo> = {};
+    for (const clinic of clinics) {
+      const days = clinic.workingDays ?? [0, 1, 2, 3, 4, 5, 6];
+      map[clinic.id] = {
+        slotMinutes: 20,
+        windows: days.map((weekday) => ({
+          weekday,
+          startTime: clinic.openingTime,
+          endTime: clinic.closingTime,
+        })),
+      };
     }
-    let cancelled = false;
-    const emptySchedule: ClinicScheduleInfo = { windows: [], slotMinutes: 20 };
-    void Promise.all(
-      clinicIds.map(async (clinicId) => {
-        try {
-          const data = await api<ClinicScheduleInfo>(
-            `/admin/doctor-availability?clinicId=${encodeURIComponent(clinicId)}`,
-          );
-          return [clinicId, data] as const;
-        } catch {
-          return [clinicId, emptySchedule] as const;
-        }
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      const map: Record<string, ClinicScheduleInfo> = {};
-      for (const [id, info] of entries) map[id] = info;
-      setSchedules(map);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeClinicIdsKey, scheduleVersion]);
+    setSchedules(map);
+  }, [clinics, scheduleVersion]);
 
   const openModal = (clinic?: ManagedClinic) => {
     setError("");
@@ -189,6 +174,10 @@ function ClinicsAndSchedule() {
       const city = editingClinic?.city || parts[parts.length - 1] || "Karachi";
       const area = editingClinic?.area || (parts.length > 1 ? parts[0] : "") || "";
 
+      const workingDays = selectedDays
+        .map((d) => DAY_LABELS.indexOf(d as (typeof DAY_LABELS)[number]))
+        .filter((wd) => wd >= 0 && wd <= 6);
+
       const clinicPayload = {
         city,
         area,
@@ -203,31 +192,20 @@ function ClinicsAndSchedule() {
         showNext: editingClinic?.publicDisplayShowNext ?? true,
         active: true,
         consultationFee: Number(fee) || 0,
+        workingDays,
       };
 
-      const saved = editingClinic
-        ? await api<ManagedClinic>(`/admin/clinics/${encodeURIComponent(editingClinic.id)}`, {
+      if (editingClinic) {
+        await api<ManagedClinic>(`/admin/clinics/${encodeURIComponent(editingClinic.id)}`, {
           method: "PUT",
           body: clinicPayload,
-        })
-        : await api<ManagedClinic>("/admin/clinics", {
+        });
+      } else {
+        await api<ManagedClinic>("/admin/clinics", {
           method: "POST",
           body: clinicPayload,
         });
-
-      const windows: AvailabilityWindow[] = selectedDays.map((d) => ({
-        weekday: DAY_LABELS.indexOf(d as (typeof DAY_LABELS)[number]),
-        startTime,
-        endTime,
-      }));
-
-      await api(`/admin/doctor-availability?clinicId=${encodeURIComponent(saved.id)}`, {
-        method: "PUT",
-        body: {
-          slotMinutes: Number(slotDuration) || 20,
-          windows,
-        },
-      });
+      }
 
       toast.success(editingClinic ? "Clinic schedule updated" : "New clinic added");
       setModalOpen(false);

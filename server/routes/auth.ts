@@ -153,11 +153,17 @@ export function authRoutes(db: Database) {
     const activeUser = await resolveUser(db, user!);
     if (!activeUser) recordFailure();
 
-    const isStaff = ["admin", "receptionist", "nurse"].includes(activeUser!.role);
+    if (activeUser!.role !== "admin" && activeUser!.role !== "patient") {
+      throw new ApiError(
+        403,
+        "ROLE_DISABLED",
+        "This account role is no longer enabled. Please contact the clinic administrator.",
+      );
+    }
     if (
       input.portal &&
       ((input.portal === "patient" && activeUser!.role !== "patient") ||
-        (input.portal === "staff" && !isStaff))
+        (input.portal === "staff" && activeUser!.role !== "admin"))
     ) {
       throw new ApiError(
         403,

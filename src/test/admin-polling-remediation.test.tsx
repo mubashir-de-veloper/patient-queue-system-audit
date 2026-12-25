@@ -55,6 +55,7 @@ const clinicsFixture = [
     openingTime: "09:00",
     closingTime: "13:00",
     active: true,
+    workingDays: [1, 3, 5],
   },
 ];
 
@@ -136,7 +137,7 @@ it("does not poll in the background when Admin Home stays open and idle", async 
   expect(countPath("/admin/today")).toBe(1);
   expect(countPath("/admin/appointments")).toBe(1);
   expect(countPath("/admin/clinics")).toBe(1);
-  expect(countPath("/admin/doctor-availability")).toBe(1);
+  expect(countPath("/admin/doctor-availability")).toBe(0);
 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(120_000);
@@ -228,18 +229,16 @@ it("refreshes dashboard datasets once after rescheduling without reloading clini
   expect(countPath("/admin/doctor-availability")).toBe(initialAvailability);
 });
 
-it("reloads clinics and doctor-availability only on explicit clinic configuration events", async () => {
+it("reloads clinics only on explicit clinic configuration events", async () => {
   setupDefaultApiResponses();
 
   render(<DoctorHomeOverview />);
   await screen.findAllByText("Ali Raza");
   await waitFor(() => {
     expect(countPath("/admin/clinics")).toBe(1);
-    expect(countPath("/admin/doctor-availability")).toBe(1);
   });
 
   const initialClinics = countPath("/admin/clinics");
-  const initialAvailability = countPath("/admin/doctor-availability");
 
   act(() => {
     window.dispatchEvent(new Event("queuecare:clinics"));
@@ -247,8 +246,8 @@ it("reloads clinics and doctor-availability only on explicit clinic configuratio
 
   await waitFor(() => {
     expect(countPath("/admin/clinics")).toBe(initialClinics + 1);
-    expect(countPath("/admin/doctor-availability")).toBe(initialAvailability + 1);
   });
+  expect(countPath("/admin/doctor-availability")).toBe(0);
 });
 
 it("useVisibilityRefresh ignores hidden tabs and coalesces bursts within cooldown", () => {

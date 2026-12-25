@@ -102,7 +102,6 @@ function DoctorProfileAccount() {
             email: existingClinic.email ?? "",
             logo_url: existingClinic.logo_url ?? "",
             footer: existingClinic.footer ?? "",
-            slot_minutes: existingClinic.slot_minutes ?? 20,
           },
         },
       });

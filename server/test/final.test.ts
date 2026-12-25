@@ -7,7 +7,7 @@ import { createLocalApp } from "../app.ts";
 import { createPostgresDatabase } from "../db/postgres.ts";
 import { csv, dateRange } from "../services/final.ts";
 import { deliverEmails } from "../services/email.ts";
-import { clinicDayKey } from "../../src/domain/queue.js";
+import { clinicDayKey } from "../../src/domain/clinic-date.js";
 test("CSV escapes spreadsheet formulas, multiline and quotes without exposing hidden columns", () => {
   const result = csv([{ name: "=SUM(A1)", phone: "+92300", address: 'a,"b"\nnext' }]);
   assert.ok(result.includes("'=SUM(A1)"));

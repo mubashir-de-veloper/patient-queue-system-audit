@@ -8,7 +8,7 @@ import {
   type SelectedAttachment,
 } from "@/components/appointment-files";
 import { AppointmentSlotPicker } from "@/components/appointment-slot-picker";
-import { AppointmentStatusBadge } from "@/components/appointment-tokens";
+import { AppointmentStatusBadge } from "@/components/appointment-status-badge";
 import { ClinicalLoading, useClinicalData, useVisibilityRefresh } from "@/components/clinical";
 import { SelectField } from "@/components/form-controls";
 import { Btn, Field } from "@/components/qc";

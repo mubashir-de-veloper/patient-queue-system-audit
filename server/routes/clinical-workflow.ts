@@ -63,9 +63,7 @@ async function access(db: Database, u: UserRow, id: string, files = false) {
   if (u.role === "patient") {
     if (a["patient_id"] !== u.id) throw fail();
   } else if (u.role !== "admin") {
-    if (!files)
-      throw new ApiError(403, "FORBIDDEN", "Clinical appointment details are restricted.");
-    await authorizeClinic(db, u, String(a["clinic_id"]), ["nurse"]);
+    throw new ApiError(403, "FORBIDDEN", "Clinical appointment details are restricted.");
   }
   return a;
 }

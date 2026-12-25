@@ -1,6 +1,6 @@
-import { saveDoctorSchedule } from "../services/availability.ts";
+import { randomUUID } from "node:crypto";
 import { one, type Database } from "../db/database.ts";
-// Explicit test setup only: production clinics are never given invented doctor hours.
+// Explicit test setup only: writes clinic operating days directly into compatibility storage.
 export async function testDoctorHours(db: Database, clinicId: string) {
   const doctor = await one<{ id: string }>(
     db,
@@ -12,12 +12,24 @@ export async function testDoctorHours(db: Database, clinicId: string) {
     clinicId,
   );
   if (!doctor || !clinic) throw new Error("Test clinic/doctor missing");
-  await saveDoctorSchedule(db, clinicId, doctor.id, {
-    slotMinutes: 15,
-    windows: Array.from({ length: 7 }, (_, weekday) => ({
-      weekday,
-      startTime: clinic.opening_time,
-      endTime: clinic.closing_time,
-    })),
-  });
+  const stamp = new Date().toISOString();
+  await db
+    .prepare("DELETE FROM doctor_availability WHERE doctor_user_id=? AND clinic_id=?")
+    .run(doctor.id, clinicId);
+  for (let weekday = 0; weekday < 7; weekday++) {
+    await db
+      .prepare(
+        "INSERT INTO doctor_availability (id,doctor_user_id,clinic_id,weekday,start_time,end_time,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+      )
+      .run(
+        randomUUID(),
+        doctor.id,
+        clinicId,
+        weekday,
+        clinic.opening_time,
+        clinic.closing_time,
+        stamp,
+        stamp,
+      );
+  }
 }
