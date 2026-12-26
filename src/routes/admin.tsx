@@ -14,7 +14,7 @@ import { useClinicalData, prefetchClinicalData } from "@/components/clinical";
 import { useAuth } from "@/providers/auth-provider";
 import { useClinicContext } from "@/providers/clinic-provider";
 import { logout } from "@/services/auth";
-import { runAction } from "@/services/queue";
+import { runAction } from "@/services/actions";
 import {
   AlertDialog,
   AlertDialogAction,

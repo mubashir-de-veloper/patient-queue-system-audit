@@ -44,29 +44,14 @@ export function notificationHref(n: AppNotification, role: string) {
   const patient = role === "patient";
   switch (n.entity_type) {
     case "visit":
-      return patient
-        ? "/patient/dashboard"
-        : "/admin/visits/" + encodeURIComponent(n.entity_id);
     case "prescription":
-      return patient
-        ? "/patient/dashboard"
-        : "/admin/visits/" + encodeURIComponent(n.entity_id);
-    case "invoice":
-      return (
-        (patient ? "/patient/billing" : "/admin/billing") +
-        "?invoiceId=" +
-        encodeURIComponent(n.entity_id)
-      );
+      return patient ? "/patient/prescriptions" : "/admin/patients";
     case "document":
-      return patient ? "/patient/documents" : "/admin/documents";
+      return patient ? "/patient/dashboard" : "/admin/patients";
     case "appointment":
-      return patient
-        ? "/patient/dashboard#your-appointments"
-        : role === "admin"
-          ? "/admin/appointments"
-          : "/staff";
+      return patient ? "/patient/dashboard#your-appointments" : "/admin";
     default:
-      return patient ? "/patient/dashboard" : role === "admin" ? "/admin/live-queue" : "/staff";
+      return patient ? "/patient/dashboard" : "/admin";
   }
 }
 

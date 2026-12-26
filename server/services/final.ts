@@ -73,24 +73,9 @@ export async function reportRows(
         "SELECT id,patient_id,clinic_id,visit_at,status FROM encounters" + filter,
         ...args,
       ),
-      many<DataRow>(
-        db,
-        "SELECT t.id,t.patient_id,q.clinic_id,t.status,t.joined_at,t.called_at FROM tokens t JOIN daily_queues q ON q.id=t.queue_id" +
-          (clinicId ? " WHERE q.clinic_id=?" : ""),
-        ...args,
-      ),
-      many<DataRow>(
-        db,
-        "SELECT id,invoice_number,patient_id,clinic_id,status,total,amount_paid,balance,created_at FROM invoices" +
-          filter,
-        ...args,
-      ),
-      many<DataRow>(
-        db,
-        "SELECT p.id,p.invoice_id,i.invoice_number,i.clinic_id,p.amount,p.method,p.reference,p.paid_at FROM payments p JOIN invoices i ON i.id=p.invoice_id" +
-          (clinicId ? " WHERE i.clinic_id=?" : ""),
-        ...args,
-      ),
+      Promise.resolve([] as DataRow[]),
+      Promise.resolve([] as DataRow[]),
+      Promise.resolve([] as DataRow[]),
       many<DataRow>(
         db,
         "SELECT id,clinic_id,created_at FROM patient_documents WHERE status='ready'" +
@@ -111,7 +96,7 @@ export async function reportRows(
       ),
     ]);
   const feeByClinic = new Map<string, number>(
-    clinics.map((c) => [String(c.id), Number(c.consultation_fee ?? 0)]),
+    clinics.map((c) => [String(c.id), Number(c["consultation_fee"] ?? 0)]),
   );
   const day = (x: unknown) =>
     x instanceof Date || (/[TZ]/.test(String(x)) && String(x).includes("Z"))
@@ -120,7 +105,7 @@ export async function reportRows(
           year: "numeric",
           month: "2-digit",
           day: "2-digit",
-        }).format(new Date(String(x)))
+        }).format(Number.isFinite(Date.parse(String(x ?? ""))) ? new Date(String(x)) : new Date(0))
       : String(x).slice(0, 10);
   const inRange = (x: unknown) => day(x) >= from && day(x) <= to;
   const a = appointments.filter((x) => inRange(x.scheduled_at) && (!status || x.status === status));

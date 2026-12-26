@@ -6,7 +6,7 @@ export const Route = createFileRoute("/")({
       { title: "Neuro Spine Care Center — Less waiting, better patient flow" },
       {
         name: "description",
-        content: "Book a clinic appointment, receive your token and track your turn live.",
+        content: "Book a clinic appointment, manage consultations, and view prescriptions online.",
       },
       {
         property: "og:title",
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:description",
-        content: "Book a clinic appointment, receive your token and track your turn live.",
+        content: "Book a clinic appointment, manage consultations, and view prescriptions online.",
       },
     ],
   }),

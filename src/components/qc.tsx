@@ -1,7 +1,6 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { TemporalInput } from "@/components/form-controls";
-import { subscribePending, isQueueActionPending } from "@/services/queue";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/types/local";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -73,11 +72,10 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export function Btn({ variant = "primary", size = "md", className, ...p }: BtnProps) {
-  const pending = useSyncExternalStore(subscribePending, isQueueActionPending, () => false);
   return (
     <button
       {...p}
-      disabled={p.disabled || pending}
+      disabled={p.disabled}
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         size === "md" ? "h-10 px-4 text-sm" : "h-12 px-5 text-[15px]",

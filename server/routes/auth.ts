@@ -43,7 +43,7 @@ const credentials = z.object({
 const loginCredentials = z.object({
   email: emailSchema,
   password: z.string().min(1, "Password is required.").max(72),
-  portal: z.enum(["patient", "staff"]).optional(),
+  portal: z.enum(["patient", "admin", "staff"]).optional(),
 });
 
 const registration = credentials
@@ -153,17 +153,17 @@ export function authRoutes(db: Database) {
     const activeUser = await resolveUser(db, user!);
     if (!activeUser) recordFailure();
 
-    const isStaff = ["admin", "receptionist", "nurse"].includes(activeUser!.role);
+    const isAdmin = activeUser!.role === "admin";
     if (
       input.portal &&
       ((input.portal === "patient" && activeUser!.role !== "patient") ||
-        (input.portal === "staff" && !isStaff))
+        ((input.portal === "admin" || input.portal === "staff") && !isAdmin))
     ) {
       throw new ApiError(
         403,
         "WRONG_PORTAL",
         input.portal === "patient"
-          ? "This is a clinic staff account. Please select Clinic staff."
+          ? "This is an admin account. Please select Admin."
           : "This is a patient account. Please select Patient.",
       );
     }

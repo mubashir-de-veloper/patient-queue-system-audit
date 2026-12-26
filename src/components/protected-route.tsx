@@ -13,11 +13,7 @@ export function ProtectedRoute({ role, children }: { role: Role; children: React
     else if (profile.role !== role)
       void navigate({
         to:
-          profile.role === "admin"
-            ? "/admin"
-            : profile.role === "patient"
-              ? "/patient/dashboard"
-              : "/staff",
+          profile.role === "admin" ? "/admin" : "/patient/dashboard",
         replace: true,
       });
   }, [profile, loading, error, role, navigate]);

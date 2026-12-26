@@ -3,7 +3,7 @@ import { useClinicContext } from "@/providers/clinic-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { ProtectedRoute } from "@/components/protected-route";
 import { logout } from "@/services/auth";
-import { runAction } from "@/services/queue";
+import { runAction } from "@/services/actions";
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { NotificationCenter } from "@/components/notification-center";

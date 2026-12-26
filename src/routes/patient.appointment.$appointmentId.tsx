@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { AppointmentStatusBadge } from "@/components/appointment-tokens";
+import { AppointmentStatusBadge } from "@/components/appointment-status-badge";
 import { ClinicalLoading, useClinicalData } from "@/components/clinical";
 import { Btn, PageHeader } from "@/components/qc";
 import { api } from "@/api/client";

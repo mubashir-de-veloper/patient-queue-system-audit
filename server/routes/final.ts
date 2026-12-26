@@ -9,7 +9,7 @@ import { compare, hash } from "bcryptjs";
 import { atomic, one, many, type Database, type UserRow } from "../db/database.ts";
 import { ApiError, requireRole, sessionCookie, publicUser } from "../middleware/auth.ts";
 import { audit, authorizeClinic, notification, idValue, stamp } from "../services/operations.ts";
-import { createAppointment, appointments } from "../services/clinics.ts";
+import { createAppointment, appointments, pruneStaleUnrespondedAppointments } from "../services/clinics.ts";
 import {
   type DataRow,
   csv,
@@ -65,7 +65,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
   );
   r.get("/admin/exports/:kind", admin, async (req, res) => {
     const kind = z
-      .enum(["appointments", "billing", "payments", "patients", "visits"])
+      .enum(["appointments", "patients", "visits"])
       .parse(req.params["kind"]);
     const data = await reports(req.query);
     let rows: Record<string, unknown>[] = [];
@@ -78,7 +78,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
             : ""),
         ...(scope(req.query) ? [scope(req.query)!, scope(req.query)!] : []),
       );
-    else rows = kind === "billing" ? data.invoices : kind === "visits" ? data.visits : data[kind];
+    else rows = kind === "visits" ? data.visits : data[kind];
     await audit(
       db,
       user(res).id,
@@ -461,7 +461,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
     const id = user(res).id;
     const clinicFilter = scope(req.query);
     const [appts, visits, rx, docs, bills, notes, followups] = await Promise.all([
-      many(
+      many<DataRow>(
         db,
         "SELECT a.id,a.clinic_id,a.scheduled_at,CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END status,c.name clinic_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id WHERE a.patient_id=? AND (CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END) IN ('scheduled','confirmed','checked_in') AND substr(a.scheduled_at,1,10)>=?" +
           (clinicFilter ? " AND a.clinic_id=?" : "") +
@@ -485,11 +485,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
         "SELECT id,title,created_at FROM patient_documents WHERE patient_id=? AND status='ready' AND patient_visible=1 ORDER BY created_at DESC LIMIT 1",
         id,
       ),
-      one(
-        db,
-        "SELECT COALESCE(SUM(balance),0) balance, COUNT(*) unpaid_count FROM invoices WHERE patient_id=? AND status IN ('unpaid','partially_paid')",
-        id,
-      ),
+      Promise.resolve({ balance: 0, unpaid_count: 0 }),
       many(
         db,
         "SELECT id,title,message,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 4",
@@ -515,11 +511,11 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
             .filter((x) => {
               if (x.status === "completed") return false;
               if (clinicFilter && x["clinic_id"] !== clinicFilter) return false;
-              const visitMs = Date.parse(String(x["visit_at"]));
-              const newerCompleted = visits.some(
+              const visitMs = Date.parse(String(x["visit_at"] ?? ""));
+              const newerCompleted = Number.isFinite(visitMs) && visits.some(
                 (v) =>
                   v.clinic_id === x["clinic_id"] &&
-                  Date.parse(String(v.visit_at)) > visitMs,
+                  Date.parse(String(v.visit_at ?? "")) > visitMs,
               );
               if (newerCompleted) return false;
               const fDate = x["follow_up_date"] ? String(x["follow_up_date"]).slice(0, 10) : "";
@@ -527,13 +523,14 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
               return true;
             })
             .map((x) => {
-              const visitDay = new Date(Date.parse(String(x["visit_at"]))).toISOString().slice(0, 16);
+              const parsedVisitMs = Date.parse(String(x["visit_at"] ?? ""));
+              const visitDay = Number.isFinite(parsedVisitMs) ? new Date(parsedVisitMs).toISOString().slice(0, 16) : "";
               const hasBookedAppt = appts.some(
                 (a) =>
                   String(a["clinic_id"]) === String(x["clinic_id"]) &&
                   String(a["scheduled_at"]) >= visitDay,
               );
-              return hasBookedAppt && x.status === "pending" ? { ...x, status: "booked" } : x;
+              return visitDay && hasBookedAppt && x.status === "pending" ? { ...x, status: "booked" } : x;
             });
         })(),
       },

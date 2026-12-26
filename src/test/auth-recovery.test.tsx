@@ -47,7 +47,7 @@ afterEach(cleanup);
 it("offers Google only on the patient login tab", async () => {
   app("/login", LoginRoute.options.component!);
   await screen.findByRole("button", { name: "Continue with Google" });
-  fireEvent.click(screen.getByRole("button", { name: "Clinic staff" }));
+  fireEvent.click(screen.getByRole("button", { name: "Admin" }));
   expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute(
     "href",

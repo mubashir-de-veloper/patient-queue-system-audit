@@ -18,7 +18,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as PatientRouteImport } from './routes/patient'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as StaffRouteImport } from './routes/staff'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
@@ -26,7 +25,6 @@ import { Route as AdminClinicsRouteImport } from './routes/admin.clinics'
 import { Route as AdminPatientsRouteImport } from './routes/admin.patients'
 import { Route as PatientIndexRouteImport } from './routes/patient.index'
 import { Route as PatientAppointmentsRouteImport } from './routes/patient.appointments'
-import { Route as PatientBillingRouteImport } from './routes/patient.billing'
 import { Route as PatientDashboardRouteImport } from './routes/patient.dashboard'
 import { Route as PatientPrescriptionsRouteImport } from './routes/patient.prescriptions'
 import { Route as PatientProfileRouteImport } from './routes/patient.profile'
@@ -77,11 +75,6 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StaffRoute = StaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -117,11 +110,6 @@ const PatientAppointmentsRoute = PatientAppointmentsRouteImport.update({
   path: '/appointments',
   getParentRoute: () => PatientRoute,
 } as any)
-const PatientBillingRoute = PatientBillingRouteImport.update({
-  id: '/billing',
-  path: '/billing',
-  getParentRoute: () => PatientRoute,
-} as any)
 const PatientDashboardRoute = PatientDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -154,13 +142,11 @@ export interface FileRoutesByFullPath {
   '/patient': typeof PatientRouteWithChildren
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/staff': typeof StaffRoute
   '/admin/account': typeof AdminAccountRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/clinics': typeof AdminClinicsRoute
   '/admin/patients': typeof AdminPatientsRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
-  '/patient/billing': typeof PatientBillingRoute
   '/patient/dashboard': typeof PatientDashboardRoute
   '/patient/prescriptions': typeof PatientPrescriptionsRoute
   '/patient/profile': typeof PatientProfileRoute
@@ -176,13 +162,11 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/staff': typeof StaffRoute
   '/admin/account': typeof AdminAccountRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/clinics': typeof AdminClinicsRoute
   '/admin/patients': typeof AdminPatientsRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
-  '/patient/billing': typeof PatientBillingRoute
   '/patient/dashboard': typeof PatientDashboardRoute
   '/patient/prescriptions': typeof PatientPrescriptionsRoute
   '/patient/profile': typeof PatientProfileRoute
@@ -201,13 +185,11 @@ export interface FileRoutesById {
   '/patient': typeof PatientRouteWithChildren
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/staff': typeof StaffRoute
   '/admin/account': typeof AdminAccountRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/clinics': typeof AdminClinicsRoute
   '/admin/patients': typeof AdminPatientsRoute
   '/patient/appointments': typeof PatientAppointmentsRoute
-  '/patient/billing': typeof PatientBillingRoute
   '/patient/dashboard': typeof PatientDashboardRoute
   '/patient/prescriptions': typeof PatientPrescriptionsRoute
   '/patient/profile': typeof PatientProfileRoute
@@ -227,13 +209,11 @@ export interface FileRouteTypes {
     | '/patient'
     | '/register'
     | '/reset-password'
-    | '/staff'
     | '/admin/account'
     | '/admin/analytics'
     | '/admin/clinics'
     | '/admin/patients'
     | '/patient/appointments'
-    | '/patient/billing'
     | '/patient/dashboard'
     | '/patient/prescriptions'
     | '/patient/profile'
@@ -249,13 +229,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reset-password'
-    | '/staff'
     | '/admin/account'
     | '/admin/analytics'
     | '/admin/clinics'
     | '/admin/patients'
     | '/patient/appointments'
-    | '/patient/billing'
     | '/patient/dashboard'
     | '/patient/prescriptions'
     | '/patient/profile'
@@ -273,13 +251,11 @@ export interface FileRouteTypes {
     | '/patient'
     | '/register'
     | '/reset-password'
-    | '/staff'
     | '/admin/account'
     | '/admin/analytics'
     | '/admin/clinics'
     | '/admin/patients'
     | '/patient/appointments'
-    | '/patient/billing'
     | '/patient/dashboard'
     | '/patient/prescriptions'
     | '/patient/profile'
@@ -298,7 +274,6 @@ export interface RootRouteChildren {
   PatientRoute: typeof PatientRouteWithChildren
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  StaffRoute: typeof StaffRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -366,13 +341,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/staff': {
-      id: '/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof StaffRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -420,13 +388,6 @@ declare module '@tanstack/react-router' {
       path: '/appointments'
       fullPath: '/patient/appointments'
       preLoaderRoute: typeof PatientAppointmentsRouteImport
-      parentRoute: typeof PatientRoute
-    }
-    '/patient/billing': {
-      id: '/patient/billing'
-      path: '/billing'
-      fullPath: '/patient/billing'
-      preLoaderRoute: typeof PatientBillingRouteImport
       parentRoute: typeof PatientRoute
     }
     '/patient/dashboard': {
@@ -480,7 +441,6 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface PatientRouteChildren {
   PatientAppointmentsRoute: typeof PatientAppointmentsRoute
-  PatientBillingRoute: typeof PatientBillingRoute
   PatientDashboardRoute: typeof PatientDashboardRoute
   PatientPrescriptionsRoute: typeof PatientPrescriptionsRoute
   PatientProfileRoute: typeof PatientProfileRoute
@@ -490,7 +450,6 @@ interface PatientRouteChildren {
 
 const PatientRouteChildren: PatientRouteChildren = {
   PatientAppointmentsRoute: PatientAppointmentsRoute,
-  PatientBillingRoute: PatientBillingRoute,
   PatientDashboardRoute: PatientDashboardRoute,
   PatientPrescriptionsRoute: PatientPrescriptionsRoute,
   PatientProfileRoute: PatientProfileRoute,
@@ -511,7 +470,6 @@ const rootRouteChildren: RootRouteChildren = {
   PatientRoute: PatientRouteWithChildren,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  StaffRoute: StaffRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

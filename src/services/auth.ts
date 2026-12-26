@@ -38,14 +38,13 @@ export async function restoreSession() {
 export async function login(
   email: string,
   password: string,
-  portal: "patient" | "staff",
+  portal: "patient" | "admin",
 ) {
   const request = ++revision;
   const profile = await api<UserProfile>("/auth/login", {
     method: "POST",
     body: { email: email.trim(), password, portal },
   });
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("queuecare:clear-cache"));
   if (typeof window !== "undefined") window.dispatchEvent(new Event("queuecare:clear-cache"));
   if (request === revision) publish(profile);
   return profile;

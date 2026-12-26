@@ -27,7 +27,7 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
   const nav = useNavigate();
-  const [role, setRole] = useState<"patient" | "staff">("patient");
+  const [role, setRole] = useState<"patient" | "admin">("patient");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(() =>
     typeof window !== "undefined" &&
@@ -58,11 +58,7 @@ function Login() {
       const profile = await login(cleanEmail, password, role);
       await nav({
         to:
-          profile.role === "admin"
-            ? "/admin"
-            : profile.role === "patient"
-              ? "/patient/dashboard"
-              : "/staff",
+          profile.role === "admin" ? "/admin" : "/patient/dashboard",
       });
     } catch (err) {
       setError(friendlyError(err));
@@ -79,7 +75,7 @@ function Login() {
             Less waiting. Better patient flow.
           </h1>
           <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">
-            Join the clinic queue remotely and arrive closer to your turn.
+            Book your clinic appointment online, view prescriptions, and manage follow-ups.
           </p>
         </div>
         {/* decorative queue motif */}
@@ -117,7 +113,7 @@ function Login() {
           <p className="mt-1.5 text-sm text-muted-foreground">Sign in to manage your visit.</p>
 
           <div className="mt-7 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm">
-          {(["patient", "staff"] as const).map((r) => (
+          {(["patient", "admin"] as const).map((r) => (
             <button
               key={r}
               type="button"
@@ -127,7 +123,7 @@ function Login() {
                 role === r ? "bg-card shadow-soft" : "text-muted-foreground",
               )}
             >
-              {r === "staff" ? "Clinic staff" : "Patient"}
+              {r === "admin" ? "Admin" : "Patient"}
             </button>
           ))}
           </div>

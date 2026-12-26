@@ -241,7 +241,7 @@ export function StartConsultation({
         },
       );
       window.dispatchEvent(new Event("queuecare:refresh"));
-      await navigate({ to: "/admin/visits/$visitId", params: { visitId: visit.id } });
+      await navigate({ to: "/admin/patients" });
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -309,8 +309,7 @@ export function VisitTimeline({
           return admin ? (
             <Link
               key={v.id}
-              to="/admin/visits/$visitId"
-              params={{ visitId: v.id }}
+              to="/admin/patients"
               className="block border-b border-border p-5 last:border-0 hover:bg-muted/40"
             >
               {content}
@@ -323,7 +322,7 @@ export function VisitTimeline({
         })
       ) : (
         <p className="p-8 text-sm text-muted-foreground">
-          No clinical visits yet. Previous queue tokens remain in queue history.
+          No clinical visits recorded yet.
         </p>
       )}
     </div>

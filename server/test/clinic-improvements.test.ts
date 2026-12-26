@@ -452,17 +452,10 @@ test(
         },
       );
       await t.test(
-        "Existing sessions, token PDFs and internal routes survive public branding changes",
+        "Existing sessions and appointment context survive public branding changes",
         async () => {
           for (let i = 0; i < 3; i++)
             assert.equal((await req("/auth/me", p.cookie)).json.data.id, uid);
-          const r = await fetch(
-            `http://127.0.0.1:${addr.port}/api/patient/tokens/${booking.json.data.token.id}/pdf`,
-            { headers: { Cookie: p.cookie } },
-          );
-          assert.equal(r.status, 200);
-          assert.match(r.headers.get("content-disposition") ?? "", /Neuro-Spine-Care-Center-/);
-          assert.equal((await r.arrayBuffer()).byteLength > 500, true);
           assert.equal(
             (
               await req("/appointments/" + appointment + "/context", p.cookie)

@@ -76,18 +76,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Neuro Spine Care Center — Clinic queue & token management" },
+      { title: "Neuro Spine Care Center — Appointment & Clinical Care Platform" },
       {
         name: "description",
-        content: "Join the clinic queue remotely and arrive closer to your turn.",
+        content: "Book clinic appointments, manage consultations, and view prescriptions online.",
       },
       {
         property: "og:title",
-        content: "Neuro Spine Care Center — Clinic queue & token management",
+        content: "Neuro Spine Care Center — Appointment & Clinical Care Platform",
       },
       {
         property: "og:description",
-        content: "Join the clinic queue remotely and arrive closer to your turn.",
+        content: "Book clinic appointments, manage consultations, and view prescriptions online.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

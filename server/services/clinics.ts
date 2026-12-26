@@ -129,7 +129,7 @@ export async function saveClinic(
           prefix,
           c.showNext ? 1 : 0,
           c.active ? 1 : 0,
-          c.consultationFee,
+          c.consultationFee ?? null,
           stamp,
           id,
         );
@@ -152,7 +152,7 @@ export async function saveClinic(
           prefix,
           c.showNext ? 1 : 0,
           c.active ? 1 : 0,
-          c.consultationFee,
+          c.consultationFee ?? null,
           stamp,
           stamp,
         );

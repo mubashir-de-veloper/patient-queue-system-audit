@@ -1,4 +1,3 @@
-import { attentionLeaveRoutes } from "./routes/attention-leave.ts";
 import { tokenDocumentRoutes } from "./routes/token-documents.ts";
 import { workflowRoutes } from "./routes/workflow.ts";
 import { clinicalWorkflowRoutes } from "./routes/clinical-workflow.ts";
@@ -55,6 +54,8 @@ export function createLocalApp(options: {
   app.use((_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     next();
   });
   app.use("/api", (req, _res, next) => {
@@ -76,7 +77,6 @@ export function createLocalApp(options: {
       ...options.auth,
     }),
   );
-  app.use("/api", attentionLeaveRoutes(db, notify));
   app.use("/api", tokenDocumentRoutes(db));
   app.use("/api", workflowRoutes(db, notify));
   app.use("/api", clinicalWorkflowRoutes(db, options.storage));
