@@ -461,7 +461,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
     }),
   );
   r.get("/patient/summary", requireRole(db, "patient"), async (req, res) => {
-    await pruneStaleUnrespondedAppointments(db);
+    await pruneStaleUnrespondedAppointments(db, true);
     const id = user(res).id;
     const clinicFilter = scope(req.query);
     const [appts, visits, rx, docs, bills, notes, followups] = await Promise.all([

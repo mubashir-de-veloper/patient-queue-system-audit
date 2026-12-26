@@ -295,7 +295,10 @@ export function PatientDashboardView() {
         ageValue.trim() !== (initialAge !== null && initialAge > 0 ? String(initialAge) : "")),
   );
 
-  const sortedAppointments = sortPatientAppointments(appts.data ?? [], today);
+  const visibleAppointments = (appts.data ?? []).filter(
+    (a) => a.status === "completed" || isUpcomingActiveAppointment(a, today),
+  );
+  const sortedAppointments = sortPatientAppointments(visibleAppointments, today);
   const nextAppointment = sortedAppointments.find((a) =>
     isUpcomingActiveAppointment(a, today),
   );

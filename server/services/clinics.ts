@@ -265,6 +265,11 @@ export async function deleteAppointmentsByIds(db: Database, ids: string[]): Prom
   await db
     .prepare(`UPDATE invoices SET appointment_id=NULL WHERE appointment_id IN (${placeholders})`)
     .run(...ids);
+  await db
+    .prepare(
+      `UPDATE daily_queues SET current_token_id=NULL WHERE current_token_id IN (SELECT id FROM tokens WHERE appointment_id IN (${placeholders}))`,
+    )
+    .run(...ids);
   await db.prepare(`DELETE FROM tokens WHERE appointment_id IN (${placeholders})`).run(...ids);
   await db
     .prepare(`DELETE FROM appointment_workflow WHERE appointment_id IN (${placeholders})`)
@@ -313,15 +318,23 @@ export async function pruneStaleUnrespondedAppointments(db: Database, force = fa
            )
          )
          AND NOT EXISTS(SELECT 1 FROM encounters e WHERE e.appointment_id=a.id)
-         AND NOT EXISTS(SELECT 1 FROM tokens t JOIN encounters e ON e.token_id=t.id WHERE t.appointment_id=a.id)`,
+         AND NOT EXISTS(SELECT 1 FROM tokens t JOIN encounters e ON e.token_id=t.id WHERE t.appointment_id=a.id)
+         AND NOT EXISTS(SELECT 1 FROM tokens t JOIN visits v ON v.token_id=t.id WHERE t.appointment_id=a.id)`,
       today,
     );
     if (!stale.length) return 0;
-    const ids = stale.map((r) => r.id);
-    await atomic(db, async () => {
-      await deleteAppointmentsByIds(db, ids);
-    });
-    return ids.length;
+    let removed = 0;
+    for (const row of stale) {
+      try {
+        await atomic(db, async () => {
+          await deleteAppointmentsByIds(db, [row.id]);
+        });
+        removed += 1;
+      } catch (rowErr) {
+        console.error("Failed to prune appointment", row.id, rowErr);
+      }
+    }
+    return removed;
   } catch (err) {
     console.error("pruneStaleUnrespondedAppointments failed:", err);
     return 0;
@@ -333,7 +346,7 @@ export async function appointments(
   clinicId?: string,
   date?: string,
 ): Promise<Appointment[]> {
-  await pruneStaleUnrespondedAppointments(db);
+  await pruneStaleUnrespondedAppointments(db, true);
   if (clinicId) await clinicValue(db, clinicId);
   const rows = await many<{
     id: string;
@@ -346,11 +359,12 @@ export async function appointments(
     reason: string;
   }>(
     db,
-    `SELECT a.*,COALESCE(NULLIF(a.reason,''),ctx.patient_notes,'') reason,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name,COALESCE(NULLIF(TRIM(ctx.patient_name),''),u.full_name) full_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id JOIN users u ON u.id=a.patient_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id WHERE (?='' OR a.clinic_id=?) AND (?='' OR substr(a.scheduled_at,1,10)=?) ORDER BY a.scheduled_at DESC LIMIT 200`,
+    `SELECT a.*,COALESCE(NULLIF(a.reason,''),ctx.patient_notes,'') reason,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name,COALESCE(NULLIF(TRIM(ctx.patient_name),''),u.full_name) full_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id JOIN users u ON u.id=a.patient_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id WHERE (?='' OR a.clinic_id=?) AND (?='' OR substr(a.scheduled_at,1,10)=?) AND (a.status='completed' OR (a.status<>'cancelled' AND COALESCE(w.status,a.status)<>'cancelled' AND substr(a.scheduled_at,1,10)>=?)) ORDER BY a.scheduled_at DESC LIMIT 200`,
     clinicId ?? "",
     clinicId ?? "",
     date ?? "",
     date ?? "",
+    clinicDayKey(),
   );
   return rows.map((a) => ({
     id: a.id,

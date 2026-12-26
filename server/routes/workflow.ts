@@ -159,7 +159,7 @@ export function workflowRoutes(db: Database, notify: Notify) {
     res.json({ success: true, data });
   });
   r.get("/admin/consultation-patients", admin, async (req, res) => {
-    await pruneStaleUnrespondedAppointments(db);
+    await pruneStaleUnrespondedAppointments(db, true);
     const q = z
       .string()
       .max(120)
@@ -197,7 +197,8 @@ export function workflowRoutes(db: Database, notify: Notify) {
         patient_notes: string;
       }>(
         db,
-        "SELECT a.id,a.clinic_id,c.name clinic_name,a.patient_id,COALESCE(NULLIF(TRIM(ctx.patient_name),''),'') booked_name,ctx.patient_age,a.scheduled_at,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR w.status='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,a.reason,COALESCE(ctx.patient_notes,'') patient_notes FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id ORDER BY a.scheduled_at DESC",
+        "SELECT a.id,a.clinic_id,c.name clinic_name,a.patient_id,COALESCE(NULLIF(TRIM(ctx.patient_name),''),'') booked_name,ctx.patient_age,a.scheduled_at,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR w.status='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,a.reason,COALESCE(ctx.patient_notes,'') patient_notes FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id WHERE a.status='completed' OR (a.status<>'cancelled' AND COALESCE(w.status,a.status)<>'cancelled' AND substr(a.scheduled_at,1,10)>=?) ORDER BY a.scheduled_at DESC",
+        today,
       ),
       many<{
         id: string;

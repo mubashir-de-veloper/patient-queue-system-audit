@@ -1,24 +1,29 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
-import { Btn, Field, Logo } from "@/components/qc";
-import { GoogleButton } from "@/components/google-button";
+import { Mail } from "lucide-react";
+import {
+  AuthGoogleButton,
+  AuthInput,
+  AuthModeTabs,
+  AuthPasswordInput,
+  AuthShell,
+  AuthSubmitButton,
+} from "@/components/auth-shell";
 import { login } from "@/services/auth";
 import { friendlyError } from "@/services/errors";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Sign in — Neuro Spine Care Center" },
+      { title: "Log in — Neuro Spine Care Center" },
       {
         name: "description",
-        content: "Sign in to Neuro Spine Care Center to get a token and track your clinic queue.",
+        content: "Log in to Neuro Spine Care Center to book appointments and view your visits.",
       },
-      { property: "og:title", content: "Sign in — Neuro Spine Care Center" },
+      { property: "og:title", content: "Log in — Neuro Spine Care Center" },
       {
         property: "og:description",
-        content: "Sign in to Neuro Spine Care Center to get a token and track your clinic queue.",
+        content: "Log in to Neuro Spine Care Center to book appointments and view your visits.",
       },
     ],
   }),
@@ -37,6 +42,7 @@ function Login() {
   );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim();
@@ -57,8 +63,7 @@ function Login() {
       setError("");
       const profile = await login(cleanEmail, password, role);
       await nav({
-        to:
-          profile.role === "admin" ? "/admin" : "/patient/dashboard",
+        to: profile.role === "admin" ? "/admin" : "/patient/dashboard",
       });
     } catch (err) {
       setError(friendlyError(err));
@@ -66,120 +71,127 @@ function Login() {
       setLoading(false);
     }
   };
+
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden border-r border-border bg-primary-soft p-12 lg:flex lg:flex-col">
-        <Logo />
-        <div className="relative z-10 mt-auto max-w-md">
-          <h1 className="text-[40px] font-semibold leading-[1.1] tracking-tight">
-            Less waiting. Better patient flow.
-          </h1>
-          <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">
-            Book your clinic appointment online, view prescriptions, and manage follow-ups.
-          </p>
-        </div>
-        {/* decorative queue motif */}
-        <div className="absolute right-[-60px] top-1/2 -translate-y-1/2 space-y-3 opacity-90">
-          {["Join queue", "Track turn", "Visit clinic", "Feel better"].map((t, i) => (
-            <div
-              key={t}
-              className={cn(
-                "surface flex w-64 items-center justify-between px-5 py-4",
-                i === 0 && "shadow-lift",
-              )}
-              style={{ marginLeft: i * 28, opacity: 1 - i * 0.2 }}
-            >
-              <span className="tabular text-xl font-semibold tracking-tight">{t}</span>
-              <span
-                className={cn(
-                  "text-xs font-medium",
-                  i === 0 ? "text-primary" : "text-muted-foreground",
-                )}
-              >
-                {String(i + 1).padStart(2, "0")}
-              </span>
-            </div>
-          ))}
-        </div>
-        <p className="relative z-10 mt-10 text-xs text-muted-foreground">
-          Neuro Spine Care Center · Patient portal
-        </p>
-      </aside>
+    <AuthShell variant="login">
+      <AuthModeTabs active="login" />
 
-      <main className="flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[380px]">
-          <Logo className="mb-10 lg:hidden" />
-          <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">Sign in to manage your visit.</p>
+      <h2 className="nscc-auth-heading m-0 mb-2 text-[clamp(26px,2.6vw,34px)] font-semibold leading-[1.15] tracking-[-0.025em]">
+        Welcome back
+      </h2>
+      <p className="m-0 mb-6 text-[15px]" style={{ color: "var(--auth-muted)" }}>
+        {role === "admin"
+          ? "Log in to manage clinics, schedules and patient visits."
+          : "Log in to book appointments and view your visits."}
+      </p>
 
-          <div className="mt-7 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm">
-          {(["patient", "admin"] as const).map((r) => (
+      {/* Existing Patient / Admin switch inside Log in */}
+      <div
+        role="group"
+        aria-label="Portal role"
+        className="mb-6 grid grid-cols-2 rounded-xl p-1 text-sm"
+        style={{ background: "var(--auth-line)" }}
+      >
+        {(["patient", "admin"] as const).map((r) => {
+          const active = role === r;
+          return (
             <button
               key={r}
               type="button"
-              onClick={() => { setRole(r); setError(""); }}
-              className={cn(
-                "rounded-md py-2 font-medium capitalize transition",
-                role === r ? "bg-card shadow-soft" : "text-muted-foreground",
-              )}
+              aria-pressed={active}
+              onClick={() => {
+                setRole(r);
+                setError("");
+              }}
+              className="min-h-10 rounded-[9px] font-semibold capitalize transition-all focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              style={
+                active
+                  ? {
+                      background: "var(--auth-surface)",
+                      color: "var(--auth-ink)",
+                      boxShadow: "0 1px 2px rgba(15,23,42,0.14)",
+                    }
+                  : { color: "var(--auth-muted)" }
+              }
             >
               {r === "admin" ? "Admin" : "Patient"}
             </button>
-          ))}
-          </div>
+          );
+        })}
+      </div>
 
-          <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-            <Field
-              label="Email"
-              type="email"
-              name="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              key={role}
-              required
-            />
-            <div>
-              <Field
-                label="Password"
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              <Link
-                to="/forgot-password"
-                className="mt-2 inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            {error && (
-              <p role="alert" aria-live="assertive" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Btn type="submit" size="lg" className="w-full" disabled={loading}>
-              {loading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <>
-                  Sign in <ArrowRight className="size-4" />
-                </>
-              )}
-            </Btn>
-          </form>
-          {role === "patient" && <GoogleButton />}
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            New patient?{" "}
-            <Link to="/register" className="font-medium text-primary hover:underline">
-              Create an account
-            </Link>
-          </p>
+      {role === "patient" && (
+        <AuthGoogleButton label="Continue with Google" dividerLabel="or log in with email" />
+      )}
+
+      <form onSubmit={submit} noValidate>
+        <AuthInput
+          label="Email"
+          icon={<Mail className="size-5" strokeWidth={1.8} />}
+          type="email"
+          name="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (error) setError("");
+          }}
+          key={role}
+          required
+        />
+
+        <AuthPasswordInput
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (error) setError("");
+          }}
+          required
+        />
+
+        <div className="mb-[22px] flex flex-wrap items-center justify-end gap-3 text-[14px]">
+          <Link
+            to="/forgot-password"
+            className="inline-flex min-h-9 items-center font-semibold hover:underline"
+            style={{ color: "var(--auth-link)" }}
+          >
+            Forgot password?
+          </Link>
         </div>
-      </main>
-    </div>
+
+        {error && (
+          <p
+            role="alert"
+            aria-live="assertive"
+            className="mb-4 text-[13px] font-medium"
+            style={{ color: "var(--auth-danger)" }}
+          >
+            {error}
+          </p>
+        )}
+
+        <AuthSubmitButton loading={loading}>
+          {loading ? "Logging in…" : "Log in"}
+        </AuthSubmitButton>
+      </form>
+
+      {role === "patient" && (
+        <p className="m-0 mt-[22px] text-center text-[15px]" style={{ color: "var(--auth-muted)" }}>
+          New patient?{" "}
+          <Link
+            to="/register"
+            className="font-semibold hover:underline"
+            style={{ color: "var(--auth-link)" }}
+          >
+            Create an account
+          </Link>
+        </p>
+      )}
+    </AuthShell>
   );
 }

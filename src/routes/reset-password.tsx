@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Btn, Field } from "@/components/qc";
 import { AuthPage } from "@/components/auth-page";
+import { AuthPasswordInput, AuthSubmitButton } from "@/components/auth-shell";
 import { resetPassword, verifyPasswordRecovery } from "@/services/auth";
 import { friendlyError } from "@/services/errors";
+
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
@@ -13,19 +14,21 @@ export const Route = createFileRoute("/reset-password")({
   }),
   component: ResetPassword,
 });
+
 export function ResetPassword() {
   const [token, setToken] = useState("");
   const [verifying, setVerifying] = useState(true);
   const verification = useRef<Promise<string> | null>(null);
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
   useEffect(() => {
     let active = true;
     if (!verification.current) {
       const params = new URLSearchParams(window.location.search);
-      const code = params.get("code") ?? "",
-        flow = params.get("flow") ?? "";
+      const code = params.get("code") ?? "";
+      const flow = params.get("flow") ?? "";
       window.history.replaceState(null, "", window.location.pathname);
       verification.current =
         code && flow
@@ -36,8 +39,8 @@ export function ResetPassword() {
       .then((value) => {
         if (active) setToken(value);
       })
-      .catch((error) => {
-        if (active) setError(friendlyError(error));
+      .catch((err) => {
+        if (active) setError(friendlyError(err));
       })
       .finally(() => {
         if (active) setVerifying(false);
@@ -46,38 +49,43 @@ export function ResetPassword() {
       active = false;
     };
   }, []);
+
   return (
     <AuthPage
       title="Reset your password"
       description="Choose a new password for your Neuro Spine Care Center account."
     >
       {verifying ? (
-        <p role="status" className="mt-6 text-sm text-muted-foreground">
+        <p role="status" className="text-sm" style={{ color: "var(--auth-muted)" }}>
           Verifying your reset link…
         </p>
       ) : done ? (
-        <p
+        <div
           role="status"
-          className="mt-6 rounded-lg border border-border bg-primary-soft p-4 text-sm"
+          className="rounded-[14px] border p-4 text-sm"
+          style={{
+            borderColor: "var(--auth-line)",
+            background: "var(--auth-surface)",
+            color: "var(--auth-ink)",
+          }}
         >
           Your password has been updated. Sign in with your new password.
-        </p>
+        </div>
       ) : !token ? (
-        <p role="alert" className="mt-6 text-sm text-destructive">
+        <p role="alert" className="text-sm" style={{ color: "var(--auth-danger)" }}>
           {error || "This reset link is missing or invalid."}{" "}
-          <Link to="/forgot-password" className="font-medium underline">
+          <Link to="/forgot-password" className="font-semibold underline">
             Request a new link
           </Link>
           .
         </p>
       ) : (
         <form
-          className="mt-6 space-y-4"
           onSubmit={async (event) => {
             event.preventDefault();
-            const data = new FormData(event.currentTarget),
-              password = String(data.get("password")),
-              confirm = String(data.get("confirm"));
+            const data = new FormData(event.currentTarget);
+            const password = String(data.get("password"));
+            const confirm = String(data.get("confirm"));
             if (password !== confirm) {
               setError("Passwords do not match.");
               return;
@@ -87,41 +95,42 @@ export function ResetPassword() {
             try {
               await resetPassword(token, password, confirm);
               setDone(true);
-            } catch (error) {
-              setError(friendlyError(error));
+            } catch (err) {
+              setError(friendlyError(err));
             } finally {
               setBusy(false);
             }
           }}
         >
-          <Field
+          <AuthPasswordInput
             label="New password"
-            type="password"
             name="password"
             autoComplete="new-password"
+            placeholder="At least 8 characters"
             minLength={8}
+            showStrength
             required
           />
-          <Field
+          <AuthPasswordInput
             label="Confirm password"
-            type="password"
             name="confirm"
             autoComplete="new-password"
+            placeholder="Repeat your password"
             minLength={8}
             required
           />
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="mb-4 text-[13px] font-medium" style={{ color: "var(--auth-danger)" }}>
               {error}{" "}
-              <Link to="/forgot-password" className="underline">
+              <Link to="/forgot-password" className="font-semibold underline">
                 Request a new link
               </Link>
               .
             </p>
           )}
-          <Btn className="w-full" size="lg" disabled={busy}>
+          <AuthSubmitButton loading={busy}>
             {busy ? "Updating…" : "Update password"}
-          </Btn>
+          </AuthSubmitButton>
         </form>
       )}
     </AuthPage>

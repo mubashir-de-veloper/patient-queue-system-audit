@@ -35,11 +35,12 @@ export function operationsRoutes(
     res.status(status).json({ success: true, data });
   };
   r.get("/patient/appointments", requireRole(db, "patient"), async (_req, res) => {
-    await pruneStaleUnrespondedAppointments(db);
+    await pruneStaleUnrespondedAppointments(db, true);
     const rows = await many<Record<string, unknown>>(
       db,
-      "SELECT a.*,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name,COALESCE(NULLIF(TRIM(ctx.patient_name),''),'') booked_patient_name,t.id token_id,t.token_code,t.status token_status FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id LEFT JOIN tokens t ON t.appointment_id=a.id WHERE a.patient_id=? ORDER BY CASE WHEN (CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END)='scheduled' AND substr(a.scheduled_at,1,10)>=? THEN 0 ELSE 1 END ASC, CASE WHEN (CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END)='scheduled' AND substr(a.scheduled_at,1,10)>=? THEN a.scheduled_at ELSE '' END ASC, a.scheduled_at DESC LIMIT 200",
+      "SELECT a.*,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name,COALESCE(NULLIF(TRIM(ctx.patient_name),''),'') booked_patient_name,t.id token_id,t.token_code,t.status token_status FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id LEFT JOIN tokens t ON t.appointment_id=a.id WHERE a.patient_id=? AND (a.status='completed' OR (a.status<>'cancelled' AND COALESCE(w.status,a.status)<>'cancelled' AND substr(a.scheduled_at,1,10)>=?)) ORDER BY CASE WHEN (CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END)='scheduled' AND substr(a.scheduled_at,1,10)>=? THEN 0 ELSE 1 END ASC, CASE WHEN (CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END)='scheduled' AND substr(a.scheduled_at,1,10)>=? THEN a.scheduled_at ELSE '' END ASC, a.scheduled_at DESC LIMIT 200",
       user(res).id,
+      clinicDayKey(),
       clinicDayKey(),
       clinicDayKey(),
     );
