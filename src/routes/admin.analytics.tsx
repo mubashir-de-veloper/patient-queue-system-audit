@@ -201,7 +201,7 @@ function PracticeAnalytics() {
     }
 
     const scheduledCount = (report?.appointments ?? []).filter(
-      (a) => a.status === "scheduled" || a.status === "confirmed",
+      (a) => a.status === "scheduled",
     ).length;
 
     const netProfit = revenue - loggedExpenses;

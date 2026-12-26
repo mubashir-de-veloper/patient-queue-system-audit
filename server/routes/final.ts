@@ -9,7 +9,7 @@ import { compare, hash } from "bcryptjs";
 import { atomic, one, many, type Database, type UserRow } from "../db/database.ts";
 import { ApiError, requireRole, sessionCookie, publicUser } from "../middleware/auth.ts";
 import { audit, authorizeClinic, notification, idValue, stamp } from "../services/operations.ts";
-import { createAppointment, appointments, pruneStaleUnrespondedAppointments } from "../services/clinics.ts";
+import { createAppointment, appointments, deleteAppointmentsByIds, pruneStaleUnrespondedAppointments } from "../services/clinics.ts";
 import {
   type DataRow,
   csv,
@@ -160,13 +160,14 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
   r.put("/operations/appointments/:id", auth, async (req, res) => {
     const c = z
         .object({
-          status: z.enum(["scheduled", "confirmed", "checked_in", "cancelled", "no_show"]),
+          status: z.enum(["scheduled", "cancelled"]),
           scheduledAt: wallTime,
         })
         .strict()
         .parse(req.body),
       id = idValue.parse(req.params["id"]),
       u = user(res);
+    let deleted = false;
     await atomic(db, async () => {
       const a = await one<{
         clinic_id: string;
@@ -181,11 +182,13 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
         "SELECT status FROM tokens WHERE appointment_id=?",
         id,
       );
+      if (a.status === "completed")
+        throw new ApiError(409, "CLOSED", "Completed appointments cannot be changed.");
       if (a.status === "cancelled" && c.status !== "cancelled")
         throw new ApiError(
           409,
           "CLOSED",
-          "Book a new appointment instead of restoring a cancelled token.",
+          "Book a new appointment instead of restoring a cancelled appointment.",
         );
       if (
         (await one(
@@ -193,7 +196,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
           "SELECT id FROM encounters WHERE appointment_id=? AND status='in_progress'",
           id,
         )) &&
-        (c.scheduledAt !== a.scheduled_at || ["cancelled", "no_show"].includes(c.status))
+        (c.scheduledAt !== a.scheduled_at || c.status === "cancelled")
       )
         throw new ApiError(
           409,
@@ -203,56 +206,57 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
       if (
         linked &&
         ["serving", "completed"].includes(linked.status) &&
-        (c.scheduledAt !== a.scheduled_at || ["cancelled", "no_show"].includes(c.status))
+        (c.scheduledAt !== a.scheduled_at || c.status === "cancelled")
       )
         throw new ApiError(
           409,
           "CLOSED",
           "An active or completed consultation cannot be rescheduled or cancelled.",
         );
-      if (a.status === "completed")
-        throw new ApiError(409, "CLOSED", "Completed appointments cannot be changed.");
-      if (
-        c.scheduledAt !== a.scheduled_at ||
-        (a.status === "cancelled" && !["cancelled", "no_show"].includes(c.status))
-      ) {
-        const slot = await validateSlot(db, a.clinic_id, c.scheduledAt, id);
-        await rememberSlot(db, id, slot);
-      }
-      if (c.status === "checked_in") {
-        if (c.scheduledAt.slice(0, 10) !== clinicDayKey())
-          throw new ApiError(409, "WRONG_DAY", "Check in on the appointment date.");
-        const p = await one<UserRow>(db, "SELECT * FROM users WHERE id=?", a.patient_id);
-        if (!p) throw new ApiError(404, "NOT_FOUND", "Patient not found.");
-        if (!linked)
+      if (c.status === "cancelled") {
+        const hasEncounter = await one(db, "SELECT id FROM encounters WHERE appointment_id=?", id);
+        if (hasEncounter)
           throw new ApiError(
             409,
-            "APPOINTMENT_REQUIRED",
-            "This historical appointment does not have an appointment token.",
+            "CLOSED",
+            "An appointment with a recorded visit cannot be deleted.",
           );
+        await deleteAppointmentsByIds(db, [id]);
+        deleted = true;
+        await audit(db, u.id, "appointment.cancelled", "appointment", id, a.clinic_id);
+        await notification(
+          db,
+          a.patient_id,
+          "appointment.cancelled." + stamp(),
+          "Appointment cancelled",
+          "Your appointment has been cancelled and removed from the schedule.",
+          "appointment",
+          id,
+          a.clinic_id,
+        );
+        return;
+      }
+      if (c.scheduledAt !== a.scheduled_at) {
+        const slot = await validateSlot(db, a.clinic_id, c.scheduledAt, id);
+        await rememberSlot(db, id, slot);
       }
       await ensureAppointmentQueue(db, a.clinic_id, c.scheduledAt.slice(0, 10), u.id);
       await db
         .prepare("UPDATE appointments SET status=?,scheduled_at=?,updated_at=? WHERE id=?")
-        .run(
-          ["cancelled", "no_show"].includes(c.status) ? "cancelled" : "scheduled",
-          c.scheduledAt,
-          stamp(),
-          id,
-        );
+        .run("scheduled", c.scheduledAt, stamp(), id);
       await db
         .prepare(
           "INSERT INTO appointment_workflow VALUES (?,?,?) ON CONFLICT(appointment_id) DO UPDATE SET status=excluded.status,updated_at=excluded.updated_at",
         )
-        .run(id, c.status, stamp());
-      await audit(db, u.id, "appointment." + c.status, "appointment", id, a.clinic_id);
+        .run(id, "scheduled", stamp());
+      await audit(db, u.id, "appointment.scheduled", "appointment", id, a.clinic_id);
       if (c.scheduledAt !== a.scheduled_at) {
         await audit(db, u.id, "appointment.rescheduled", "appointment", id, a.clinic_id, c.scheduledAt);
       }
       await notification(
         db,
         a.patient_id,
-        "appointment." + c.status + "." + stamp(),
+        "appointment.scheduled." + stamp(),
         "Appointment updated",
         "Open Neuro Spine Care Center to view your appointment.",
         "appointment",
@@ -260,7 +264,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
         a.clinic_id,
       );
     });
-    send(res, { id });
+    send(res, { id, ...(deleted ? { deleted: true } : {}) });
   });
   r.get("/schedule", auth, async (req, res) => {
     const clinic = scope(req.query),
@@ -463,7 +467,7 @@ export function finalRoutes(db: Database, notify: Notify, recoveryOtp: RecoveryO
     const [appts, visits, rx, docs, bills, notes, followups] = await Promise.all([
       many<DataRow>(
         db,
-        "SELECT a.id,a.clinic_id,a.scheduled_at,CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END status,c.name clinic_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id WHERE a.patient_id=? AND (CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END) IN ('scheduled','confirmed','checked_in') AND substr(a.scheduled_at,1,10)>=?" +
+        "SELECT a.id,a.clinic_id,a.scheduled_at,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id WHERE a.patient_id=? AND (CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END)='scheduled' AND substr(a.scheduled_at,1,10)>=?" +
           (clinicFilter ? " AND a.clinic_id=?" : "") +
           " ORDER BY a.scheduled_at ASC LIMIT 50",
         id,

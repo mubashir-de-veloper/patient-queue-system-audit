@@ -29,7 +29,7 @@ function AppointmentDetail() {
   const a = remote.data;
   const age = ageOnDate(a.dateOfBirth ?? null, today);
   const canCancel =
-    !["cancelled", "completed", "no_show"].includes(a.status) &&
+    !["cancelled", "completed"].includes(a.status) &&
     !["serving", "completed"].includes(a.token?.status ?? "");
 
   return (

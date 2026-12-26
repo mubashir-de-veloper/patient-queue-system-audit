@@ -37,7 +37,7 @@ export function tokenDocumentRoutes(db: Database) {
       .moveDown(0.5)
       .fillColor("#152b29")
       .fontSize(11)
-      .text("Patient: " + visit.patientName)
+      .text("Patient: " + visit.patientName + (visit.patientAge != null ? ` (${visit.patientAge} yrs)` : ""))
       .text("Visit Date: " + visitDate)
       .text("Clinic: " + visit.clinicName);
     if (visit.diagnosis) {

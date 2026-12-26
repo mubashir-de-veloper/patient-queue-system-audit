@@ -361,7 +361,7 @@ export function PatientDashboardView() {
       const hasBooked = (appts.data ?? []).some(
         (a) =>
           a.clinicId === v.clinicId &&
-          !["cancelled", "completed", "no_show"].includes(a.status) &&
+          !["cancelled", "completed"].includes(a.status) &&
           a.scheduledAt.slice(0, 10) >= today &&
           a.scheduledAt >= v.visitAt.slice(0, 16),
       );
@@ -402,7 +402,7 @@ export function PatientDashboardView() {
     detailContext?.patientNotes || detailContext?.reason || detailAppointment?.reason || "";
   const canCancelDetail =
     Boolean(detailAppointment) &&
-    !["cancelled", "completed", "no_show"].includes(detailStatus) &&
+    !["cancelled", "completed"].includes(detailStatus) &&
     !["serving", "completed"].includes(detailTokenStatus);
 
   const handleCancelDetailAppointment = async () => {
@@ -957,7 +957,17 @@ export function PatientDashboardView() {
             (() => {
               const visitDateLabel = formatDateOnly(prescriptionVisit.prescription.prescribedAt ?? prescriptionVisit.visitAt);
               const genderLabel = formatGenderLabel(patient.data?.gender);
-              const ageYears = ageOnDate(patient.data?.dateOfBirth ?? null, today);
+              const bookedAge =
+                prescriptionVisit.patientAge !== null && prescriptionVisit.patientAge !== undefined
+                  ? prescriptionVisit.patientAge
+                  : null;
+              const fallbackAge = ageOnDate(patient.data?.dateOfBirth ?? null, today);
+              const ageYears =
+                bookedAge !== null
+                  ? bookedAge
+                  : fallbackAge !== null && fallbackAge > 0
+                    ? fallbackAge
+                    : null;
               const patientMetaParts = [
                 [genderLabel, ageYears !== null ? `${ageYears} yrs` : ""]
                   .filter(Boolean)
@@ -1119,6 +1129,13 @@ export function PatientDashboardView() {
                 </p>
                 <p className="mt-1 text-sm font-bold text-foreground">
                   {prescriptionVisit.patientName}
+                  {prescriptionVisit.patientAge !== null &&
+                    prescriptionVisit.patientAge !== undefined && (
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        ({prescriptionVisit.patientAge} yrs)
+                      </span>
+                    )}
                 </p>
               </div>
               <div className="text-right">

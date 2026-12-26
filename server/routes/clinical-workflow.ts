@@ -56,7 +56,7 @@ const fail = () => new ApiError(404, "NOT_FOUND", "Appointment or attachment not
 async function access(db: Database, u: UserRow, id: string, files = false) {
   const a = await one<Row>(
     db,
-    "SELECT a.*,CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END status,c.name clinic_name,c.department clinic_department,COALESCE(NULLIF(TRIM(n.patient_name),''),u.full_name) patient_name,n.patient_age,pp.date_of_birth,COALESCE(n.patient_notes,'') patient_notes FROM appointments a LEFT JOIN appointment_workflow w ON w.appointment_id=a.id JOIN clinics c ON c.id=a.clinic_id JOIN users u ON u.id=a.patient_id LEFT JOIN patient_profiles pp ON pp.user_id=a.patient_id LEFT JOIN appointment_context n ON n.appointment_id=a.id WHERE a.id=?",
+    "SELECT a.*,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name,c.department clinic_department,COALESCE(NULLIF(TRIM(n.patient_name),''),u.full_name) patient_name,n.patient_age,pp.date_of_birth,COALESCE(n.patient_notes,'') patient_notes FROM appointments a LEFT JOIN appointment_workflow w ON w.appointment_id=a.id JOIN clinics c ON c.id=a.clinic_id JOIN users u ON u.id=a.patient_id LEFT JOIN patient_profiles pp ON pp.user_id=a.patient_id LEFT JOIN appointment_context n ON n.appointment_id=a.id WHERE a.id=?",
     id,
   );
   if (!a) throw fail();
@@ -205,7 +205,7 @@ export function clinicalWorkflowRoutes(db: Database, provided?: DocumentStorage)
     validateFileName(c.filename, c.mime);
     const existing = await atomic(db, async () => {
       const a = await access(db, u, idValue.parse(req.params["id"]));
-      if (!["scheduled", "confirmed", "checked_in"].includes(String(a["status"])))
+      if (String(a["status"]) !== "scheduled")
         throw new ApiError(
           409,
           "APPOINTMENT_CLOSED",

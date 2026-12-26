@@ -139,7 +139,7 @@ export async function availableSlots(db: Database, clinicId: string, day: string
     // new appointments store a duration snapshot so later settings do not shrink reservations.
     many<{ scheduled_at: string; duration: number }>(
       db,
-      "SELECT a.scheduled_at,COALESCE(s.duration_minutes,b.slot_minutes,15) duration FROM appointments a LEFT JOIN appointment_slots s ON s.appointment_id=a.id LEFT JOIN clinic_branding b ON b.clinic_id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id WHERE a.id<>? AND a.status<>'cancelled' AND COALESCE(w.status,a.status) NOT IN ('cancelled','no_show') AND substr(a.scheduled_at,1,10)=?",
+      "SELECT a.scheduled_at,COALESCE(s.duration_minutes,b.slot_minutes,15) duration FROM appointments a LEFT JOIN appointment_slots s ON s.appointment_id=a.id LEFT JOIN clinic_branding b ON b.clinic_id=a.clinic_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id WHERE a.id<>? AND a.status<>'cancelled' AND COALESCE(w.status,a.status) <>'cancelled' AND substr(a.scheduled_at,1,10)=?",
       exclude,
       day,
     ),

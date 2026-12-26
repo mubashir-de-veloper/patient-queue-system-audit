@@ -251,43 +251,75 @@ export async function allClinicsState(db: Database): Promise<AllClinicsState> {
 
 let lastStalePruneAt = 0;
 
-function shiftDayKey(dayKey: string, deltaDays: number): string {
-  const d = new Date(dayKey + "T12:00:00Z");
-  d.setUTCDate(d.getUTCDate() + deltaDays);
-  return d.toISOString().slice(0, 10);
+/**
+ * Deletes appointment rows and dependent scheduling/context rows.
+ * Caller must ensure none of these appointments have linked encounters
+ * and should invoke this inside an active atomic() transaction.
+ */
+export async function deleteAppointmentsByIds(db: Database, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const placeholders = ids.map(() => "?").join(",");
+  await db
+    .prepare(`UPDATE follow_up_actions SET appointment_id=NULL WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db
+    .prepare(`UPDATE invoices SET appointment_id=NULL WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db.prepare(`DELETE FROM tokens WHERE appointment_id IN (${placeholders})`).run(...ids);
+  await db
+    .prepare(`DELETE FROM appointment_workflow WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db
+    .prepare(`DELETE FROM appointment_attachments WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db
+    .prepare(`DELETE FROM appointment_slots WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db
+    .prepare(`DELETE FROM appointment_context WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db
+    .prepare(`DELETE FROM appointment_attention_tags WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db
+    .prepare(`DELETE FROM appointment_attention WHERE appointment_id IN (${placeholders})`)
+    .run(...ids);
+  await db.prepare(`DELETE FROM appointments WHERE id IN (${placeholders})`).run(...ids);
 }
 
+/**
+ * Automatically deletes:
+ * 1) All cancelled appointments, regardless of date.
+ * 2) All scheduled (non-completed) appointments whose appointment date has passed (< today in Asia/Karachi).
+ * Appointments already linked to a clinical encounter are preserved to protect medical records.
+ */
 export async function pruneStaleUnrespondedAppointments(db: Database, force = false): Promise<number> {
   const now = Date.now();
-  if (!force && now - lastStalePruneAt < 60_000) return 0;
+  if (!force && now - lastStalePruneAt < 15_000) return 0;
   lastStalePruneAt = now;
   try {
-    const cutoffDate = shiftDayKey(clinicDayKey(), -2);
+    const today = clinicDayKey();
     const stale = await many<{ id: string }>(
       db,
       `SELECT a.id FROM appointments a
        LEFT JOIN appointment_workflow w ON w.appointment_id=a.id
-       WHERE substr(a.scheduled_at,1,10)<=?
-         AND a.status='scheduled'
-         AND COALESCE(w.status,a.status) IN ('scheduled','confirmed','checked_in')
+       WHERE (
+           a.status='cancelled'
+           OR COALESCE(w.status,a.status)='cancelled'
+           OR (
+             substr(a.scheduled_at,1,10)<?
+             AND a.status<>'completed'
+             AND COALESCE(w.status,a.status)<>'completed'
+           )
+         )
          AND NOT EXISTS(SELECT 1 FROM encounters e WHERE e.appointment_id=a.id)
-         AND NOT EXISTS(SELECT 1 FROM invoices i WHERE i.appointment_id=a.id)
          AND NOT EXISTS(SELECT 1 FROM tokens t JOIN encounters e ON e.token_id=t.id WHERE t.appointment_id=a.id)`,
-      cutoffDate,
+      today,
     );
     if (!stale.length) return 0;
     const ids = stale.map((r) => r.id);
-    const placeholders = ids.map(() => "?").join(",");
     await atomic(db, async () => {
-      await db.prepare(`UPDATE follow_up_actions SET appointment_id=NULL WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM tokens WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointment_workflow WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointment_attachments WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointment_slots WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointment_context WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointment_attention_tags WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointment_attention WHERE appointment_id IN (${placeholders})`).run(...ids);
-      await db.prepare(`DELETE FROM appointments WHERE id IN (${placeholders})`).run(...ids);
+      await deleteAppointmentsByIds(db, ids);
     });
     return ids.length;
   } catch (err) {
@@ -314,7 +346,7 @@ export async function appointments(
     reason: string;
   }>(
     db,
-    `SELECT a.*,COALESCE(NULLIF(a.reason,''),ctx.patient_notes,'') reason,CASE WHEN a.status='completed' THEN 'completed' ELSE COALESCE(w.status,a.status) END status,c.name clinic_name,COALESCE(NULLIF(TRIM(ctx.patient_name),''),u.full_name) full_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id JOIN users u ON u.id=a.patient_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id WHERE (?='' OR a.clinic_id=?) AND (?='' OR substr(a.scheduled_at,1,10)=?) ORDER BY a.scheduled_at DESC LIMIT 200`,
+    `SELECT a.*,COALESCE(NULLIF(a.reason,''),ctx.patient_notes,'') reason,CASE WHEN a.status='completed' THEN 'completed' WHEN a.status='cancelled' OR COALESCE(w.status,a.status)='cancelled' THEN 'cancelled' ELSE 'scheduled' END status,c.name clinic_name,COALESCE(NULLIF(TRIM(ctx.patient_name),''),u.full_name) full_name FROM appointments a JOIN clinics c ON c.id=a.clinic_id JOIN users u ON u.id=a.patient_id LEFT JOIN appointment_workflow w ON w.appointment_id=a.id LEFT JOIN appointment_context ctx ON ctx.appointment_id=a.id WHERE (?='' OR a.clinic_id=?) AND (?='' OR substr(a.scheduled_at,1,10)=?) ORDER BY a.scheduled_at DESC LIMIT 200`,
     clinicId ?? "",
     clinicId ?? "",
     date ?? "",
@@ -362,7 +394,7 @@ export async function createAppointment(
        LEFT JOIN appointment_workflow w ON w.appointment_id=a.id
        WHERE a.patient_id=? AND a.clinic_id=? AND a.scheduled_at=?
          AND a.status NOT IN ('cancelled','completed')
-         AND COALESCE(w.status,a.status) NOT IN ('cancelled','completed','no_show')`,
+         AND COALESCE(w.status,a.status) NOT IN ('cancelled','completed')`,
       c.patientId,
       clinicId,
       c.scheduledAt,

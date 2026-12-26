@@ -36,7 +36,7 @@ Visiting `/` redirects to `/login`.
 Single top navigation bar featuring the Neuro Spine Care Center logo, in-app **Notifications** bell, and **Profile** menu (**Book Appointment**, **Profile & Account**, **Sign out**), plus clinic contact numbers and support hours in the footer.
 
 - **Dashboard & Appointments (`/patient/dashboard`, `/patient/appointments`)**:
-  - View upcoming and past appointments/visits with status badges (`scheduled`, `confirmed`, `completed`, `cancelled`, `no_show`).
+  - View upcoming and past appointments/visits with status badges (`scheduled`, `cancelled`, `completed`). Cancelled appointments and uncompleted `scheduled` appointments past their appointment date (`Asia/Karachi`) are automatically deleted from the database.
   - **Book Appointment** modal: choose an active clinic, pick a date and available time slot (based on clinic working days, hours, and `slotMinutes` in `Asia/Karachi`), enter patient age and optional notes/symptoms, and attach supporting documents (`.pdf`, `image/jpeg`, `image/png`).
   - Follow-up guidance sourced from completed visits.
 - **Appointment Detail (`/patient/appointment/$appointmentId`)**:

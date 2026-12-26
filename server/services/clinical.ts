@@ -197,7 +197,7 @@ export async function saveProfile(
   });
 }
 const select =
-  "SELECT e.*,COALESCE(NULLIF(TRIM(ctx.patient_name),''),u.full_name) patient_name,c.name clinic_name,c.address clinic_address,c.phone clinic_phone,d.full_name doctor_name,t.token_code,a.scheduled_at appointment_at FROM encounters e JOIN users u ON u.id=e.patient_id JOIN clinics c ON c.id=e.clinic_id JOIN users d ON d.id=e.doctor_id LEFT JOIN tokens t ON t.id=e.token_id LEFT JOIN appointments a ON a.id=e.appointment_id LEFT JOIN appointment_context ctx ON ctx.appointment_id=e.appointment_id";
+  "SELECT e.*,COALESCE(NULLIF(TRIM(ctx.patient_name),''),u.full_name) patient_name,ctx.patient_age booked_patient_age,c.name clinic_name,c.address clinic_address,c.phone clinic_phone,d.full_name doctor_name,t.token_code,a.scheduled_at appointment_at FROM encounters e JOIN users u ON u.id=e.patient_id JOIN clinics c ON c.id=e.clinic_id JOIN users d ON d.id=e.doctor_id LEFT JOIN tokens t ON t.id=e.token_id LEFT JOIN appointments a ON a.id=e.appointment_id LEFT JOIN appointment_context ctx ON ctx.appointment_id=e.appointment_id";
 function mapVisitRow(
   e: Row,
   p: Row | undefined,
@@ -210,6 +210,7 @@ function mapVisitRow(
     id,
     patientId: str(e, "patient_id"),
     patientName: str(e, "patient_name"),
+    patientAge: e["booked_patient_age"] == null ? null : Number(e["booked_patient_age"]),
     clinicId: str(e, "clinic_id"),
     clinicName: str(e, "clinic_name"),
     clinicAddress: str(e, "clinic_address"),

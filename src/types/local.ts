@@ -164,6 +164,6 @@ export interface Appointment {
   patientId: string;
   patientName: string;
   scheduledAt: string;
-  status: "scheduled" | "confirmed" | "checked_in" | "completed" | "cancelled" | "no_show";
+  status: "scheduled" | "completed" | "cancelled";
   reason: string;
 }

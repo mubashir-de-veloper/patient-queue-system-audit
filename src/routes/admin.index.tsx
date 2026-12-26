@@ -69,11 +69,7 @@ function statusPillClass(status: string): string {
     case "completed":
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
     case "cancelled":
-    case "no_show":
       return "bg-rose-50 text-rose-700 border-rose-200";
-    case "checked_in":
-    case "confirmed":
-      return "bg-primary-soft text-primary border-primary/20";
     default:
       return "bg-blue-50 text-blue-700 border-blue-200";
   }
@@ -239,7 +235,7 @@ export function DoctorHomeOverview() {
       fromToday.length > 0
         ? fromToday
         : allAppointments.filter((a) => a.scheduledAt.slice(0, 10) === todayKey);
-    return base.filter((a) => !["completed", "cancelled", "no_show"].includes(a.status));
+    return base.filter((a) => !["completed", "cancelled"].includes(a.status));
   }, [todayRemote.data?.appointments, allAppointments, todayKey]);
 
   const todayAndUpcomingAppointments = useMemo(
@@ -247,7 +243,7 @@ export function DoctorHomeOverview() {
       allAppointments.filter(
         (appointment) =>
           appointment.scheduledAt.slice(0, 10) >= todayKey &&
-          !["completed", "cancelled", "no_show"].includes(appointment.status),
+          !["completed", "cancelled"].includes(appointment.status),
       ),
     [allAppointments, todayKey],
   );
@@ -257,7 +253,7 @@ export function DoctorHomeOverview() {
       allAppointments.filter(
         (appointment) =>
           appointment.scheduledAt.slice(0, 10) > todayKey &&
-          !["completed", "cancelled", "no_show"].includes(appointment.status),
+          !["completed", "cancelled"].includes(appointment.status),
       ),
     [allAppointments, todayKey],
   );
@@ -555,7 +551,7 @@ export function DoctorHomeOverview() {
                   <p className="text-xs text-muted-foreground line-clamp-2">{apt.reason}</p>
                 )}
                 <div className="flex flex-wrap gap-2 pt-0.5">
-                  {!["completed", "cancelled", "no_show"].includes(apt.status) && (
+                  {!["completed", "cancelled"].includes(apt.status) && (
                     <button
                       type="button"
                       onClick={() => openReschedule(apt)}
@@ -627,7 +623,7 @@ export function DoctorHomeOverview() {
                       </span>
                     </td>
                     <td className="py-3.5 px-5 text-right whitespace-nowrap space-x-1.5">
-                      {!["completed", "cancelled", "no_show"].includes(apt.status) && (
+                      {!["completed", "cancelled"].includes(apt.status) && (
                         <button
                           type="button"
                           onClick={() => openReschedule(apt)}

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { api } from "@/api/client";
 import { Btn } from "@/components/qc";
@@ -71,6 +70,7 @@ export function AppointmentSlotPicker({
   variant?: "default" | "portal";
 }) {
   const todayKey = clinicToday();
+  const todayParsed = useMemo(() => parseDayKey(todayKey), [todayKey]);
   const initialDay = defaultValue.slice(0, 10) || todayKey;
   const [day, setDay] = useState(initialDay);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -85,34 +85,10 @@ export function AppointmentSlotPicker({
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const calendarRef = useRef<HTMLDivElement | null>(null);
-  const [popoverPos, setPopoverPos] = useState<{
-    mobile: boolean;
-    top?: number;
-    bottom?: number;
-    left?: number;
-  }>({ mobile: false });
+  const lastClinicIdRef = useRef(clinicId);
 
   useEffect(() => {
     if (!calendarOpen) return;
-    const updatePosition = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (vw < 640) {
-        setPopoverPos({ mobile: true });
-        return;
-      }
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const width = 288;
-      const left = Math.max(12, Math.min(rect.left, vw - width - 12));
-      const spaceBelow = vh - rect.bottom;
-      if (spaceBelow < 320 && rect.top > spaceBelow) {
-        setPopoverPos({ mobile: false, bottom: vh - rect.top + 6, left });
-      } else {
-        setPopoverPos({ mobile: false, top: rect.bottom + 6, left });
-      }
-    };
-    updatePosition();
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -123,21 +99,30 @@ export function AppointmentSlotPicker({
         setCalendarOpen(false);
       }
     };
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setCalendarOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
     return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, [calendarOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setWorkingDays(null);
-    setOpeningTime("");
-    setClosingTime("");
+    const clinicChanged = lastClinicIdRef.current !== clinicId;
+    if (clinicChanged) {
+      lastClinicIdRef.current = clinicId;
+      setWorkingDays(null);
+      setOpeningTime("");
+      setClosingTime("");
+    }
     setError("");
     if (!clinicId || clinicId === "all") return;
     const queryDate = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : todayKey;
@@ -193,7 +178,12 @@ export function AppointmentSlotPicker({
     return cells;
   }, [viewYear, viewMonth, workingDays, todayKey]);
 
+  const isAtMinMonth =
+    viewYear < todayParsed.year ||
+    (viewYear === todayParsed.year && viewMonth <= todayParsed.month);
+
   const goPrevMonth = () => {
+    if (isAtMinMonth) return;
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
       setViewMonth(11);
@@ -222,10 +212,10 @@ export function AppointmentSlotPicker({
         : "Select a clinic";
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" ref={popoverRef}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Appointment Date with Open-Days-Only Calendar */}
-        <div className="relative" ref={popoverRef}>
+        {/* Appointment Date trigger */}
+        <div className="relative">
           <label className="mb-1.5 block text-sm font-medium text-foreground">
             {isPortal ? (
               <>
@@ -238,9 +228,11 @@ export function AppointmentSlotPicker({
           <button
             ref={triggerRef}
             type="button"
+            aria-expanded={calendarOpen}
+            aria-haspopup="grid"
             disabled={!clinicId || clinicId === "all"}
             onClick={() => {
-              const parsed = parseDayKey(day || todayKey);
+              const parsed = parseDayKey(day && day >= todayKey ? day : todayKey);
               setViewYear(parsed.year);
               setViewMonth(parsed.month);
               setCalendarOpen((o) => !o);
@@ -250,179 +242,6 @@ export function AppointmentSlotPicker({
             <span className="tabular-nums">{formatDisplayDate(day)}</span>
             <Calendar className="size-4 text-slate-500 shrink-0" aria-hidden="true" />
           </button>
-
-          {calendarOpen &&
-            typeof document !== "undefined" &&
-            createPortal(
-              popoverPos.mobile ? (
-                <div
-                  data-appointment-calendar="true"
-                  className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[1px]"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => {
-                    e.stopPropagation();
-                    if (e.target === e.currentTarget) setCalendarOpen(false);
-                  }}
-                >
-                  <div
-                    ref={calendarRef}
-                    className="w-full max-w-[300px] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl"
-                  >
-              <div className="mb-3 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={goPrevMonth}
-                  aria-label="Previous month"
-                  className="grid size-7 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <span className="text-sm font-bold text-slate-900">
-                  {MONTH_NAMES[viewMonth]} {viewYear}
-                </span>
-                <button
-                  type="button"
-                  onClick={goNextMonth}
-                  aria-label="Next month"
-                  className="grid size-7 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
-                {DAY_HEADERS.map((h) => (
-                  <span key={h} className="text-[11px] font-semibold text-slate-500 py-1">
-                    {h}
-                  </span>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {calendarCells.map((cell, idx) => {
-                  if (!cell) return <span key={`empty-${idx}`} className="h-8" />;
-                  const isWorkingDay =
-                    !workingDays || workingDays.length === 0 || workingDays.includes(cell.weekday);
-                  if (!isWorkingDay) {
-                    return <span key={cell.key} className="h-8" aria-hidden="true" />;
-                  }
-                  const selected = cell.key === day;
-                  return (
-                    <button
-                      key={cell.key}
-                      type="button"
-                      disabled={!cell.open}
-                      onClick={() => {
-                        setDay(cell.key);
-                        setCalendarOpen(false);
-                      }}
-                      className={`h-8 w-full rounded-lg text-xs font-semibold transition ${
-                        selected
-                          ? "bg-teal-600 text-white shadow-2xs"
-                          : cell.open
-                            ? "text-slate-800 hover:bg-teal-50 hover:text-teal-700"
-                            : "text-slate-300 cursor-not-allowed"
-                      }`}
-                    >
-                      {cell.dayNum}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {workingDays && workingDays.length > 0 && (
-                <p className="mt-2.5 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-600 text-center">
-                  Open: {workingDays.map((d) => DAY_NAMES[d]).filter(Boolean).join(", ")}
-                </p>
-              )}
-                  </div>
-                </div>
-              ) : (
-                <div
-                  ref={calendarRef}
-                  data-appointment-calendar="true"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  style={{
-                    position: "fixed",
-                    top: popoverPos.top,
-                    bottom: popoverPos.bottom,
-                    left: popoverPos.left,
-                    zIndex: 80,
-                  }}
-                  className="w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl"
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={goPrevMonth}
-                      aria-label="Previous month"
-                      className="grid size-7 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </button>
-                    <span className="text-sm font-bold text-slate-900">
-                      {MONTH_NAMES[viewMonth]} {viewYear}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={goNextMonth}
-                      aria-label="Next month"
-                      className="grid size-7 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
-                    >
-                      <ChevronRight className="size-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
-                    {DAY_HEADERS.map((h) => (
-                      <span key={h} className="text-[11px] font-semibold text-slate-500 py-1">
-                        {h}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-1 text-center">
-                    {calendarCells.map((cell, idx) => {
-                      if (!cell) return <span key={`empty-${idx}`} className="h-8" />;
-                      const isWorkingDay =
-                        !workingDays || workingDays.length === 0 || workingDays.includes(cell.weekday);
-                      if (!isWorkingDay) {
-                        return <span key={cell.key} className="h-8" aria-hidden="true" />;
-                      }
-                      const selected = cell.key === day;
-                      return (
-                        <button
-                          key={cell.key}
-                          type="button"
-                          disabled={!cell.open}
-                          onClick={() => {
-                            setDay(cell.key);
-                            setCalendarOpen(false);
-                          }}
-                          className={`h-8 w-full rounded-lg text-xs font-semibold transition ${
-                            selected
-                              ? "bg-teal-600 text-white shadow-2xs"
-                              : cell.open
-                                ? "text-slate-800 hover:bg-teal-50 hover:text-teal-700"
-                                : "text-slate-300 cursor-not-allowed"
-                          }`}
-                        >
-                          {cell.dayNum}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {workingDays && workingDays.length > 0 && (
-                    <p className="mt-2.5 border-t border-slate-100 pt-2 text-[11px] font-medium text-slate-600 text-center">
-                      Open: {workingDays.map((d) => DAY_NAMES[d]).filter(Boolean).join(", ")}
-                    </p>
-                  )}
-                </div>
-              ),
-              document.body,
-            )}
         </div>
 
         {/* Clinic Timing (Info only) */}
@@ -439,6 +258,99 @@ export function AppointmentSlotPicker({
           </div>
         </div>
       </div>
+
+      {/* Inline calendar stays inside the modal DOM tree so Radix focus/pointer guards never block clicks */}
+      {calendarOpen && (
+        <div
+          ref={calendarRef}
+          data-appointment-calendar="true"
+          role="dialog"
+          aria-label="Choose appointment date"
+          className="pointer-events-auto w-full rounded-2xl border border-slate-200 bg-white p-3.5 shadow-lg"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={goPrevMonth}
+              disabled={isAtMinMonth}
+              aria-label="Previous month"
+              className="grid size-8 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <span className="text-sm font-bold text-slate-900">
+              {MONTH_NAMES[viewMonth]} {viewYear}
+            </span>
+            <button
+              type="button"
+              onClick={goNextMonth}
+              aria-label="Next month"
+              className="grid size-8 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+
+          <div className="mb-1.5 grid grid-cols-7 gap-1 text-center">
+            {DAY_HEADERS.map((h) => (
+              <span key={h} className="py-1 text-[11px] font-semibold text-slate-500">
+                {h}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {calendarCells.map((cell, idx) => {
+              if (!cell) return <span key={`empty-${idx}`} className="h-9" />;
+              const isWorkingDay =
+                !workingDays || workingDays.length === 0 || workingDays.includes(cell.weekday);
+              if (!isWorkingDay) {
+                return <span key={cell.key} className="h-9" aria-hidden="true" />;
+              }
+              const selected = cell.key === day;
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  disabled={!cell.open}
+                  aria-label={formatDisplayDate(cell.key)}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setDay(cell.key);
+                    setCalendarOpen(false);
+                  }}
+                  className={`h-9 w-full rounded-lg text-xs font-semibold transition ${
+                    selected
+                      ? "bg-teal-600 text-white shadow-2xs"
+                      : cell.open
+                        ? "text-slate-800 hover:bg-teal-50 hover:text-teal-700"
+                        : "cursor-not-allowed text-slate-300"
+                  }`}
+                >
+                  {cell.dayNum}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+            {workingDays && workingDays.length > 0 ? (
+              <p className="text-[11px] font-medium text-slate-600">
+                Open: {workingDays.map((d) => DAY_NAMES[d]).filter(Boolean).join(", ")}
+              </p>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => setCalendarOpen(false)}
+              className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="space-y-2">

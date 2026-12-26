@@ -1,6 +1,6 @@
 export const CLINIC_TIME_ZONE = "Asia/Karachi";
 
-const ACTIVE_APPOINTMENT_STATUSES = new Set(["scheduled", "confirmed", "checked_in"]);
+const ACTIVE_APPOINTMENT_STATUSES = new Set(["scheduled"]);
 
 export function clinicTodayKey(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -177,8 +177,8 @@ export function formatFullDateTimeTooltip(value?: string | number | Date | null)
 
 /**
  * Consistent BUG-22 sorting:
- * 1) Upcoming active appointments (scheduled/confirmed/checked_in on/after today) first, ASC by scheduledAt.
- * 2) Past / completed / no_show / cancelled appointments afterwards, DESC by scheduledAt (non-cancelled before cancelled).
+ * 1) Upcoming active appointments (scheduled on/after today) first, ASC by scheduledAt.
+ * 2) Completed / cancelled appointments afterwards, DESC by scheduledAt (completed before cancelled).
  */
 export function isUpcomingActiveAppointment(
   a: { status: string; scheduledAt: string },
@@ -204,17 +204,7 @@ export function sortPatientAppointments<T extends { status: string; scheduledAt:
       if (cmp !== 0) return cmp;
     }
     const statusWeight = (s: string) =>
-      s === "checked_in"
-        ? 0
-        : s === "confirmed"
-          ? 1
-          : s === "scheduled"
-            ? 2
-            : s === "completed"
-              ? 3
-              : s === "no_show"
-                ? 4
-                : 5;
+      s === "scheduled" ? 0 : s === "completed" ? 1 : 2;
     return statusWeight(a.status) - statusWeight(b.status);
   });
 }

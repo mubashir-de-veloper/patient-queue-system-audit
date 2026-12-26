@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { atomic, one, type Database } from "../db/database.ts";
 import { ApiError } from "../middleware/auth.ts";
 import { audit } from "./operations.ts";
+import { deleteAppointmentsByIds } from "./clinics.ts";
 export async function ensureAppointmentQueue(
   db: Database,
   clinicId: string,
@@ -154,8 +155,7 @@ export async function cancelPatientAppointment(
       patientId,
     );
     if (!a) throw new ApiError(404, "NOT_FOUND", "Appointment not found.");
-    if (a.effective_status === "cancelled") return { id: a.id, status: "cancelled" };
-    if (["completed", "no_show"].includes(a.effective_status))
+    if (a.effective_status === "completed")
       throw new ApiError(409, "INVALID_STATUS", "This appointment can no longer be cancelled.");
     const t = await one<{ id: string; status: string }>(
       db,
@@ -171,21 +171,8 @@ export async function cancelPatientAppointment(
     );
     if (enc || (t && ["serving", "completed"].includes(t.status)))
       throw new ApiError(409, "INVALID_STATUS", "This appointment can no longer be cancelled.");
-    const stamp = new Date().toISOString();
-    await db
-      .prepare("UPDATE appointments SET status='cancelled',updated_at=? WHERE id=?")
-      .run(stamp, a.id);
-    await db
-      .prepare(
-        "INSERT INTO appointment_workflow VALUES (?,?,?) ON CONFLICT(appointment_id) DO UPDATE SET status=excluded.status,updated_at=excluded.updated_at",
-      )
-      .run(a.id, "cancelled", stamp);
-    if (t && t.status !== "cancelled") {
-      await db
-        .prepare("UPDATE tokens SET status='cancelled',cancelled_at=?,updated_at=? WHERE id=?")
-        .run(stamp, stamp, t.id);
-    }
+    await deleteAppointmentsByIds(db, [a.id]);
     await audit(db, patientId, "appointment.cancelled", "appointment", a.id, a.clinic_id);
-    return { id: a.id, status: "cancelled" };
+    return { id: a.id, status: "cancelled", deleted: true };
   });
 }

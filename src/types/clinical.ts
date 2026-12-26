@@ -44,6 +44,7 @@ export interface PatientVisit {
   id: string;
   patientId: string;
   patientName: string;
+  patientAge?: number | null;
   clinicId: string;
   clinicName: string;
   clinicAddress: string;

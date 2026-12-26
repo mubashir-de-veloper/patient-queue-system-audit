@@ -136,7 +136,7 @@ export async function reportRows(
         .length,
       completed: cvs.length,
       rescheduled: rs.length,
-      cancelled: aps.filter((x) => ["cancelled", "no_show"].includes(x.status)).length,
+      cancelled: aps.filter((x) => x.status === "cancelled").length,
       revenue: Math.max(feeRevenue, paymentRevenue),
       outstanding: is
         .filter((x) => !["draft", "void"].includes(x.status))

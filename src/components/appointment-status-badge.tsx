@@ -30,14 +30,6 @@ const STATUS_BADGE_MAP: Record<string, { label: string; cls: string }> = {
     label: "Scheduled",
     cls: "border border-primary/25 bg-primary-soft text-primary",
   },
-  confirmed: {
-    label: "Confirmed",
-    cls: "border border-success/25 bg-success-soft text-success",
-  },
-  checked_in: {
-    label: "Checked in",
-    cls: "border border-info/25 bg-info-soft text-info",
-  },
   completed: {
     label: "Completed",
     cls: "border border-success/25 bg-success-soft text-success",
@@ -45,10 +37,6 @@ const STATUS_BADGE_MAP: Record<string, { label: string; cls: string }> = {
   cancelled: {
     label: "Cancelled",
     cls: "border border-destructive/25 bg-destructive/10 text-destructive",
-  },
-  no_show: {
-    label: "No-show",
-    cls: "border border-warning/30 bg-warning-soft text-warning",
   },
 };
 
@@ -113,7 +101,7 @@ export function TokenActions({
     [error, setError] = useState("");
   const canGiveUp =
     ["waiting", "reserved", "skipped"].includes(token.status) &&
-    !["cancelled", "completed", "no_show"].includes(appointmentStatus ?? "");
+    !["cancelled", "completed"].includes(appointmentStatus ?? "");
   async function giveUp() {
     setBusy(true);
     setError("");
@@ -180,7 +168,7 @@ function NextAppointmentCard({
   const token = appointment.token!;
   const canGiveUp =
     ["waiting", "reserved", "skipped"].includes(token.status) &&
-    !["cancelled", "completed", "no_show"].includes(appointment.status ?? "");
+    !["cancelled", "completed"].includes(appointment.status ?? "");
   const isFuture = appointment.scheduledAt.slice(0, 10) > today;
   const weekday = formatWeekdayName(appointment.scheduledAt);
   const metaLine = [
